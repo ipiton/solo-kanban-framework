@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 "$(dirname "$0")/lib/done_merge_driver.py" "$@"

@@ -1,0 +1,98 @@
+#!/bin/sh
+# sk-install-git-hooks - install the solo-kanban pre-commit gate into the current repository.
+#
+# The installed pre-commit does nothing unless the staged index touches the planning dir. When
+# it does, it runs (fail closed, never skipped):
+#   sk-plan validate --staged  ·  sk-check-record-action --staged  ·  sk-closure check --staged
+# The sk-* tools are called by ABSOLUTE path: the plugin bin dir (the directory of this script)
+# is recorded at install time, so the hook works without PATH setup. Re-run after moving or
+# upgrading the plugin. The hook installs into the directory `git rev-parse --git-path hooks`
+# reports, so core.hooksPath and linked worktrees are honoured.
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: sk-install-git-hooks [--force] [--help]
+
+Installs a pre-commit hook into the current git repository (honours core.hooksPath and
+worktrees). Planning dir is taken from SOLO_KANBAN_PLANNING_DIR / CLAUDE_PLUGIN_OPTION_PLANNING_DIR
+(default docs/planning) and recorded in the hook; the environment still overrides it at commit time.
+
+  --force   overwrite an existing pre-commit that this tool did not write (it is backed up
+            as pre-commit.bak.<timestamp> first)
+  --help    show this text
+EOF
+}
+
+force=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) force=1 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "sk-install-git-hooks: unknown argument: $arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+command -v python3 >/dev/null 2>&1 || { echo "sk-install-git-hooks: python3 not found in PATH - cannot install gates" >&2; exit 1; }
+git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "sk-install-git-hooks: not inside a git repository" >&2; exit 1; }
+
+bin_dir=$(cd "$(dirname "$0")" && pwd -P) || exit 1
+hooks_dir=$(git rev-parse --path-format=absolute --git-path hooks) || exit 1
+planning=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import sk_config; print(sk_config.planning_rel())' "$bin_dir/lib") \
+  || { echo "sk-install-git-hooks: cannot resolve the planning dir via sk_config" >&2; exit 1; }
+[ -n "$planning" ] || { echo "sk-install-git-hooks: empty planning dir" >&2; exit 1; }
+
+target="$hooks_dir/pre-commit"
+marker='# sk-install-git-hooks: managed file'
+mkdir -p "$hooks_dir" || exit 1
+if [ -e "$target" ] && ! grep -qF "$marker" "$target"; then
+  if [ "$force" -ne 1 ]; then
+    echo "sk-install-git-hooks: $target exists and was not written by this tool; refusing to overwrite (use --force to back it up and replace)" >&2
+    exit 1
+  fi
+  backup="$target.bak.$(date +%Y%m%d%H%M%S)"
+  mv "$target" "$backup" || exit 1
+  echo "sk-install-git-hooks: backed up existing hook to $backup"
+fi
+
+{
+  printf '#!/bin/sh\n%s\n' "$marker"
+  printf 'SK_BIN=%s\nSK_PLANNING_DEFAULT=%s\n' "'$bin_dir'" "'$planning'"
+  cat <<'EOF'
+# Planning dir: environment wins, else the value recorded at install time.
+PLANNING="${SOLO_KANBAN_PLANNING_DIR:-${CLAUDE_PLUGIN_OPTION_PLANNING_DIR:-$SK_PLANNING_DEFAULT}}"
+export SOLO_KANBAN_PLANNING_DIR="$PLANNING"
+
+# Only commits that touch the planning dir are judged. (core.quotePath off: raw names.)
+git -c core.quotePath=off diff --cached --name-only | (
+  while IFS= read -r f; do case "$f" in "$PLANNING"/*) exit 0 ;; esac; done
+  exit 1
+) || exit 0
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "solo-kanban pre-commit: python3 not found in PATH - planning gates cannot run, commit blocked" >&2
+  exit 1
+fi
+
+run_gate() {
+  name=$1; shift
+  if [ ! -x "$1" ]; then
+    echo "solo-kanban pre-commit: gate '$name' is missing or not executable: $1 (re-run sk-install-git-hooks)" >&2
+    exit 1
+  fi
+  "$@"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "solo-kanban pre-commit: gate '$name' failed (exit $rc) - fix the findings above and re-commit" >&2
+    exit 1
+  fi
+}
+
+run_gate "entry catalog integrity" "$SK_BIN/sk-plan" validate --staged
+run_gate "record = action fork" "$SK_BIN/sk-check-record-action" --staged
+run_gate "closure declaration" "$SK_BIN/sk-closure" check --staged
+exit 0
+EOF
+} > "$target" || exit 1
+chmod +x "$target" || exit 1
+echo "sk-install-git-hooks: installed $target (planning dir: $planning, tools: $bin_dir)"

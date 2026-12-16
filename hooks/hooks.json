@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-main-branch.py\" || exit 2",
+            "timeout": 10,
+            "statusMessage": "guard: integration branch"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-review-verdict.py\" || exit 2",
+            "timeout": 5,
+            "statusMessage": "guard: review verdict"
+          }
+        ]
+      }
+    ]
+  }
+}
