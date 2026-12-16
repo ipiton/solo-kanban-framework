@@ -12,7 +12,7 @@ Solo Kanban solves this by making work state a repository artifact.
 
 ### One Focus
 
-Keep WIP small and explicit. The default is one primary task plus one slot for an urgent fix. With worktrees and one agent session per task, a slightly higher limit (three is a common ceiling) can work — but raise it deliberately, write the number in the flow rules of `NEXT.md`, and keep it in that one place. More parallel work than you can review creates stale context and ambiguous ownership.
+Keep WIP small and explicit. The default is one primary task plus one slot for an urgent fix. With worktrees and one agent session per task, a slightly higher limit (three is a common ceiling) can work — but raise it deliberately, write the number in the flow rules of `NEXT.md`, and keep it in that one place (`NEXT.md`). More parallel work than you can review creates stale context and ambiguous ownership.
 
 ### Everything Important Is Versioned
 
@@ -38,6 +38,14 @@ Do not rely on an agent saying work is done. Completion requires checks: tests, 
 
 An instruction the agent is asked to follow is the weakest form of a rule. When a rule keeps getting broken, move it to a hook, a lint rule, or a check that refuses the action where it happens. A gate that cannot read its input must fail loudly instead of reporting "clean". See `docs/agent-policies.md` § Enforcement Hierarchy.
 
+### Review Before Tests
+
+Tests written after the code encode the same model of the world as the code, so they confirm a wrong premise instead of refuting it. An independent review runs **after `implement` and before `write-tests`**, and its verdict is a file (`tasks/<slug>/review-verdict.json`) that a hook reads before it lets a test be written. The order is held by the harness, not by good intentions. See `docs/workflow.md` § Deep Review.
+
+### Record = Action
+
+A planning record that leads to nothing is noise. "Keep an eye on X" is not a record; a record states why it exists, the criterion, a fork `<outcome> ⟹ <action>` for every outcome, and who picks it up. See `docs/workflow.md` § Record = Action.
+
 ### Premises Before Design
 
 Most expensive defects are not bugs in the code but wrong beliefs about reality: how the data is distributed, who else reads a structure, how often an event fires. The spec lists these as Design Premises, each with how it was confirmed — and an unchecked one is labeled `assumed`, not hidden.
@@ -48,23 +56,25 @@ When a task closes, keep its workspace in `tasks/archive/<slug>/`. Future agents
 
 ## Planning Files
 
-Solo Kanban uses small markdown files instead of a task tracker:
+Solo Kanban uses small markdown files instead of a task tracker. The paths below are under the planning directory (`docs/planning/` by default):
 
-| File | Role |
+| Path | Role |
 |---|---|
-| `NEXT.md` | Queue and WIP. The current source of truth for what is next and active. |
-| `DONE.md` | Closed slices and verified outcomes. |
-| `BUGS.md` | Broken behavior that violates an expected contract. |
-| `TECH-DEBT.md` | Working behavior with poor structure, risk, or maintainability cost. |
-| `BACKLOG.md` | Ideas and future product or engineering work. |
-| `DECISIONS.md` | Meaningful decisions with context and trade-offs. |
+| `NEXT.md` | Queue and WIP, plus the flow rules. The current source of truth for what is next and active. |
+| `DONE.md` | Closure journal of the current month: one line per closed slice, declaring what it closes. |
+| `entries/bugs/<SLUG>.md` | Broken behavior that violates an expected contract. One file per bug. |
+| `entries/tech-debt/<SLUG>.md` | Working behavior with poor structure, risk, or maintainability cost. One file per item. |
+| `entries/backlog/<SLUG>.md` | Ideas and future product or engineering work. One file per idea. |
+| `entries/epics/<SLUG>.md` | Register cards of larger outcomes; children point to them by `Parent`. |
+| `DECISIONS.md` | Meaningful decisions with context and trade-offs, current month. |
 | `ROADMAP.md` | Strategic direction and larger streams. |
 
-Three rules keep these files useful over time (details in `docs/artifact-contract.md`):
+Four rules keep these files useful over time (details in `docs/artifact-contract.md`):
 
+- **File per entry.** A registry is a directory of one-entry files, not a monolith: a closure is a `git rm`, a merge conflict touches one entry, and a tool can validate the whole catalog (`sk-plan validate`) and answer "what is open" (`sk-plan list`).
 - **Live state only.** A closed entry is deleted, not commented out. The account lives in `DONE.md`, the history in git.
-- **Monthly journals.** `DONE.md` and `DECISIONS.md` hold the current month; past months move to `archive/`. Anything that searches them reads the archives too.
-- **Owner inbox.** What waits for the owner's hands is marked with `Blocked-by:`, `Waiting-on:`, or `Trigger:` in its source entry and collected by a grep, not copied into a separate list.
+- **Monthly journals.** `DONE.md` and `DECISIONS.md` hold the current month; past months move to `archive/`. Anything that searches them reads the archives too (`sk-planning-source`).
+- **Owner inbox.** What waits for the owner's hands is marked with `Blocked-by:`, `Waiting-on:`, or `Trigger:` in its source entry and collected by a query, not copied into a separate list.
 
 ## Bug Versus Tech Debt
 
@@ -72,11 +82,11 @@ A bug means the system violates its contract: incorrect behavior, failing tests,
 
 Tech debt means the system works, but the implementation creates maintainability risk: duplication, missing tests for working code, weak observability, large files, unclear ownership, or fragile abstractions.
 
-Several small debt entries in one subsystem can be grouped into a **bundle** and closed in one pipeline pass.
+Several small debt entries in one subsystem can be grouped into a **bundle** (one parent entry listing its members) and closed in one pipeline pass.
 
 ## When To Use Less Process
 
-Solo Kanban scales down. The fewer risk signals, the lighter the path. See `docs/workflow.md` `Step Matrix` for the signal definitions and tier rules.
+Solo Kanban scales down. The fewer risk signals, the lighter the path. The default path is chosen by the type x size cell of the Step Matrix; risk signals only raise it. See `docs/workflow.md` § Step Matrix for the matrix and the signal definitions.
 
 ### Lightweight Tasks
 
@@ -84,7 +94,7 @@ Tasks with no risk signals — typo fixes, comment edits, dead-code removal, mec
 
 - `requirements.md` only — Problem Framing, Success Criteria, Risk Profile = `none`. Non-Goals optional.
 - No `research.md`, no `Spec.md`, no `tasks.md` unless the change spans multiple files in non-trivial ways.
-- Pipeline: `implement -> testing -> finalize`.
+- Pipeline: `implement -> testing -> finalize -> merge-to-main`.
 - `finalize` Phase 1 (docs) is usually skipped explicitly with a recorded reason.
 
 The lightweight path still keeps artifacts git-visible — it shortens them, it does not hide skipped checks.
@@ -94,7 +104,7 @@ The lightweight path still keeps artifacts git-visible — it shortens them, it 
 For changes that affect only comments, formatting, or trivially obvious typos, with zero risk of breaking the build:
 
 - No `tasks/<slug>/` workspace.
-- A one-line entry in `DONE.md` is sufficient.
+- A one-line closure entry in `DONE.md` is sufficient (`closes: —` when it closes no catalog entry).
 - The commit message is the artifact.
 
 This path applies only when all of these hold:
@@ -103,7 +113,7 @@ This path applies only when all of these hold:
 - the diff is small enough to review in seconds;
 - no contract, schema, security, migration, observability, or cross-domain implication exists.
 
-If any of the above is unclear, the task is at least Lightweight tier — create the workspace.
+If any of the above is unclear, the lightweight paths do not apply — create the full workspace.
 
 ## When NOT To Use Solo Kanban
 
