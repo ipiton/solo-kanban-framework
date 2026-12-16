@@ -9,24 +9,20 @@ created_at: <YYYY-MM-DD>
 updated_at: <YYYY-MM-DD>
 ---
 
-# Research Pack - <Task Title>
+# Research Pack - <slug>
 
-## Goal
-
-<What needs to be understood or decided.>
+## Goal (1-2 lines)
+What we want to understand or decide.
 
 ## Sources
+- ...
+- Prior art: <source -> adopt / do not adopt> | Skipped: internal-only | already-covered | no-hits
 
-- <code, docs, issue, external source>
+## Findings (max 7 bullets)
+- ...
 
-## Findings
+## Decision (1-3 bullets)
+- ...
 
-- <fact, not opinion>
-
-## Decision
-
-- <chosen direction and why>
-
-## Follow-ups
-
-- [ ] <optional follow-up>
+## Follow-ups (optional, max 3)
+- [ ] ...

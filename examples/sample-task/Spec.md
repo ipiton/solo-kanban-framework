@@ -118,9 +118,9 @@ Not applicable. Column exists and is populated.
 
 ## Deep Review
 
-- **Mandatory triggers present:** none. No `S`, no `M`, not pre-release, only 2 signals (`C R`).
-- **Discretionary triggers present:** none. Diff is well under 200 LOC, no `C+X` combination, mirrors the existing `EmailVerifiedAt` pattern (not novel), no author doubt.
-- **Decision:** not applicable.
+- **Required by the Step Matrix (type x size):** yes (`feature` / small is `deep-review -> write-tests`).
+- **Tests will be written (a test file or new test declarations):** yes -> review is required.
+- **Decision:** required. Ran after `implement`, before `write-tests`; verdict `pass` (one nit dropped), recorded in `review-verdict.json`.
 
 ## Open Questions
 

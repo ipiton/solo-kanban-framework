@@ -1,15 +1,16 @@
 # Sample `DONE.md` Entry
 
-This is the compact closure line that landed in the project's `DONE.md` when the task closed.
+This is the compact closure line that landed in the project's `DONE.md` when the task closed (written by `finalize` on the task branch, so it reached the integration branch with the merge).
 
 ```markdown
-## 2026-04-13
+## 2026-04
 
-- **USERS-ME-LAST-LOGIN** — Add `last_login_at` to `GET /users/me`. Standard tier (`C R`). Additive field on existing endpoint, no migration. Frontend FE-2104 unblocked. Spec/Tests/OpenAPI all updated. Archive: `tasks/archive/users-me-last-login/`.
+- 2026-04-13 — closes: `USERS-ME-LAST-LOGIN` — epic: — — Add `last_login_at` to `GET /users/me`. Risk signals `C R`. Additive field on an existing endpoint, no migration. Review verdict `pass`. Frontend FE-2104 unblocked. Spec, tests, and OpenAPI updated. Archive: `tasks/archive/users-me-last-login/`.
 ```
 
 ## Notes
 
-- The entry stays under one paragraph by design — full evidence lives in the archived workspace.
-- Tier (`Standard`) and signals (`C R`) are recorded inline so future readers can scan the log by risk profile without reading every spec.
-- The archive path is the durable link to the full record.
+- The line starts with the **closure declaration** `closes: <slugs> —`, which `sk-closure check` verifies on commit. Slugs are in backticks, separators are em dashes, and `epic: —` means the closed entry had no epic (`sk-plan close` prints the epic segment for you).
+- If the task had a catalog entry (for example `entries/bugs/USERS-ME-LAST-LOGIN.md`), `sk-plan close USERS-ME-LAST-LOGIN` removes it and prints the start of this line.
+- The line stays under one paragraph by design — full evidence lives in the archived workspace.
+- The risk signals (`C R`) are recorded inline so future readers can scan the log by risk profile without reading every spec.

@@ -1,0 +1,9 @@
+# Merge driver for the closure journal (DONE.md): merges opposing insertions of closure lines.
+#
+# Registration (once per clone; the driver is NOT picked up from this file alone):
+#   git config merge.done-closures.name   "DONE.md closure-line merge"
+#   git config merge.done-closures.driver 'python3 "<plugin>/bin/lib/done_merge_driver.py" %O %A %B'
+# where <plugin> is the solo-kanban plugin root (the same program is the wrapper `sk-done-merge-driver`).
+# Then copy the line below into `.gitattributes` (or point `core.attributesFile` at this file),
+# changing the path if your planning dir is not docs/planning (userConfig `planning_dir`):
+docs/planning/DONE.md merge=done-closures

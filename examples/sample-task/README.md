@@ -1,6 +1,6 @@
 # Worked Example: Add `last_login_at` to `/users/me`
 
-This directory contains a complete, archived task workspace as it would look after closure. It illustrates the Solo Kanban artifact contract for a typical **Standard tier** task — small enough to read in one sitting, real enough to show how risk profile flows through the pipeline.
+This directory contains a complete, archived task workspace as it would look after closure. It illustrates the Solo Kanban artifact contract for a typical **feature / small** task (risk signals `C R`) — small enough to read in one sitting, real enough to show how the Step Matrix and the review verdict shape the pipeline.
 
 ## The Task
 
@@ -13,18 +13,18 @@ Risk: C R
 ```
 
 - **C** — contract change to the `/users/me` REST response.
-- **R** — runtime impact, needs a deploy for clients to see the field.
+- **R** — runtime impact, clients only see the field after the next release.
 - No `S` (auth path unchanged), no `M` (no schema change or backfill), no `X` (single service).
 
-**Tier:** `Standard` (1-2 of `{C, X, R}`, no `S` / `M`).
+**Matrix cell:** `feature` x `small`. No `S` or `M` signal, so nothing escalates the cell.
 
 ## Pipeline That Was Run
 
 ```text
-start-task -> research -> spec -> plan-task -> implement -> write-tests -> testing -> deploy -> finalize -> merge
+start-task -> research -> spec -> plan-task -> implement -> deep-review -> write-tests -> testing -> finalize -> merge-to-main
 ```
 
-`deep-review` was **not triggered** — no `S`, no `M`, not pre-release, fewer than 3 signals, diff under the 200-line threshold, no `C+X` combination, and no novel pattern. The Spec records this as `not applicable`, so there is no `review-verdict.json` and `write-tests` followed `implement` directly. Had it run, it would have sat between `implement` and `write-tests`.
+`deep-review` **ran**: this is a `feature` / small task, and the Step Matrix puts `deep-review` before `write-tests` for every cell where tests are written. It produced `review-verdict.json` with `gate: pass`; only after that did `write-tests` (the unit tests in Phase 2 of `tasks.md`) start.
 
 ## Files In This Workspace
 
@@ -34,6 +34,7 @@ start-task -> research -> spec -> plan-task -> implement -> write-tests -> testi
 | `research.md` | Light research (level 2): existing timestamp field patterns. |
 | `Spec.md` | Design premises (including one honest `assumed`), target design, contract change, deep-review decision. |
 | `tasks.md` | Implementation checklist with verification commands. All boxes ticked. |
+| `review-verdict.json` | Machine-readable verdict written by `sk-review-gate`; `gate: pass` is what unlocks test files. |
 | `DONE-entry.md` | The one-paragraph entry that landed in the project's `DONE.md`. |
 
 ## How To Read This
@@ -42,4 +43,4 @@ Start with `requirements.md` to see the entry point. Then `research.md` resolves
 
 The Go, `make`, and OpenAPI commands are illustrative; substitute your repository's own checks.
 
-This is **not** a template. The templates live in `templates/task/` and `templates/planning/`. This is a worked artifact — what those templates look like once they have content.
+This is **not** a template. The templates live in `templates/task/`, `templates/planning/`, and `templates/entries/` of the plugin. This is a worked artifact — what those templates look like once they have content.

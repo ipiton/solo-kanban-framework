@@ -22,8 +22,8 @@ updated_at: 2026-04-13
 
 - **Signals:** `C R`
   - `C` — adds a new field to a public REST contract.
-  - `R` — runtime impact, requires a deploy for clients to see the new field.
-- **Tier:** Standard
+  - `R` — runtime impact, clients only see the new field after the next release.
+- **Matrix cell:** `feature` x `small`
 - **Notes:** No `S` (auth path unchanged, no new permission), no `M` (column already exists and is populated), no `X` (single service, no cross-boundary impact).
 
 ## User Stories
