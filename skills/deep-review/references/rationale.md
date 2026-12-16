@@ -38,7 +38,7 @@ question "how many models are enough" is not answered here.
 
 **Blocking point:** the plugin's PreToolUse hook (`guard-review-verdict`) does not let a test file be
 created, nor a test declaration added (editing an existing test without increasing their count passes),
-until the artifact `${user_config.tasks_dir}/<slug>/review-verdict.json` has `gate: pass`. The order
+until the artifact `<tasks_dir>/<slug>/review-verdict.json` has `gate: pass`. The order
 `/solo-kanban:deep-review` -> `/solo-kanban:write-tests` is held by a tool refusal, not by the
 session's good will. On `fix_required`/`blocked`, fix the findings and rerun the gate; the artifact is
 overwritten.
@@ -58,7 +58,7 @@ the gate before the artifact is written, breaking invariant W1.
 If `/solo-kanban:deep-review` is embedded in a task plan, the step's verification predicate is:
 
 ```
-file contains ${user_config.tasks_dir}/<slug>/review-verdict.json  "gate": "pass"
+file contains <tasks_dir>/<slug>/review-verdict.json  "gate": "pass"
 ```
 
 ## Triage matrix (reference; computed by `sk-review-triage`)

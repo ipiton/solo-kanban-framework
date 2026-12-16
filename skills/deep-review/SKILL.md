@@ -4,6 +4,8 @@ description: "Deep parallel multi-agent code review of a task branch (2-8 domain
 argument-hint: "[base-branch]"
 ---
 
+Placeholders in files under `references/`: `<tasks_dir>` = `${user_config.tasks_dir}`.
+
 # Deep Parallel Code Review
 
 Parallel multi-agent review for large diffs and sensitive changes. It ends with a verdict **artifact**

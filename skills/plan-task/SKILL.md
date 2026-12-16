@@ -4,6 +4,8 @@ description: "Create the implementation plan tasks.md (phases, numbered steps, a
 argument-hint: "<task-slug> [--parallel] [--review-plan]"
 ---
 
+Placeholders in files under `references/`: `<integration_branch>` = `${user_config.integration_branch}`, `<tasks_dir>` = `${user_config.tasks_dir}`.
+
 # plan-task
 
 Role: lead developer. Input: `${user_config.tasks_dir}/<slug>/Spec.md` (main input when present) or `requirements.md`. Output: `${user_config.tasks_dir}/<slug>/tasks.md`.

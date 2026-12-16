@@ -4,7 +4,7 @@ Detail for Steps 4 and 5 of `/solo-kanban:cleanup-planning`. Principle for both:
 
 ## Authenticity (Step 4)
 
-Why: the journal records that a task closed; it does not prove that code or docs changed. An agent or a hurried merge can close a task whose branch carried only `${user_config.tasks_dir}/<slug>/` notes (spec, research, plan) and zero deliverables.
+Why: the journal records that a task closed; it does not prove that code or docs changed. An agent or a hurried merge can close a task whose branch carried only `<tasks_dir>/<slug>/` notes (spec, research, plan) and zero deliverables.
 
 Signal: **the contribution of the whole branch**, not the single closing commit. Real work often sits in a separate earlier commit while the "closing" commit is empty, so a single-commit heuristic produces false positives.
 
@@ -18,7 +18,7 @@ git diff --name-only <parent1> <merge>
 # 2b. non-merge commits: files per commit
 git show --name-only --format= <sha>
 # 3. subtract the task workspace and bookkeeping
-#    ${user_config.tasks_dir}/<slug>/   ${user_config.tasks_dir}/archive/<slug>/   ${user_config.planning_dir}/
+#    <tasks_dir>/<slug>/   <tasks_dir>/archive/<slug>/   <planning_dir>/
 ```
 
 Verdict:

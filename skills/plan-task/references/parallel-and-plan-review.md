@@ -11,9 +11,9 @@ Use `--parallel` to scaffold concurrent **interactive** development: two or more
 
 ## Flow
 
-1. Read `${user_config.tasks_dir}/<slug>/Spec.md` (or `requirements.md`).
+1. Read `<tasks_dir>/<slug>/Spec.md` (or `requirements.md`).
 2. Identify non-overlapping slices (for example: an API endpoint, an independent UI component, a documentation update). Each slice has its own slug and its own `tasks.md`.
-3. For each slice: `git worktree add <path>/<slice-slug> -b feature/<slice-slug> ${user_config.integration_branch}`, then write `${user_config.tasks_dir}/<slice-slug>/tasks.md` inside that worktree. Run `sk-task-marker --replace "<slice-slug>"` from inside each worktree so its review gate is armed.
+3. For each slice: `git worktree add <path>/<slice-slug> -b feature/<slice-slug> <integration_branch>`, then write `<tasks_dir>/<slice-slug>/tasks.md` inside that worktree. Run `sk-task-marker --replace "<slice-slug>"` from inside each worktree so its review gate is armed.
 4. Report the parallel layout: per worktree the path, branch, slice description, and file list; the merge order (smallest and lowest risk first, later ones rebased if needed); and the cleanup commands (`git worktree remove <path>`) to run after merge.
 
 ## Anti-patterns

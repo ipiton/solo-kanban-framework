@@ -7,7 +7,7 @@ Details for `start-task` Steps 0 and 3. Verify every command's output; do not as
 `git checkout <integration branch>` only works in the tree that holds that branch. A session usually runs in a linked worktree where the branch is checked out elsewhere, and the command fails with "already used by worktree". That is the normal mode, so address the tree that holds the branch:
 
 ```bash
-BASE=${user_config.integration_branch}
+BASE=<integration_branch>
 MAIN_WT=$(git worktree list --porcelain | grep -B2 "^branch refs/heads/$BASE\$" | sed -n 's/^worktree //p')
 [ -n "$MAIN_WT" ] || echo "integration branch is checked out nowhere: resolve by hand"
 git -C "$MAIN_WT" status --porcelain      # must be EMPTY: a merge changes that tree's files
@@ -15,7 +15,7 @@ git fetch origin "$BASE"
 git -C "$MAIN_WT" merge --ff-only "origin/$BASE"
 ```
 
-(Substitute the configured branch name literally; `${user_config.integration_branch}` is a plugin placeholder, not a shell variable.)
+(Substitute the configured branch name literally; `<integration_branch>` is a plugin placeholder, not a shell variable.)
 
 A refused `--ff-only` is not itself a failure: the local branch may carry unpushed commits from sibling sessions. Separate the sides with `git log --oneline origin/$BASE..$BASE` (yours) and `$BASE..origin/$BASE` (theirs). Both legitimate: merge normally with `git -C "$MAIN_WT" merge origin/$BASE`. Unclear: STOP.
 

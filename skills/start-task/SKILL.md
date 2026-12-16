@@ -4,6 +4,8 @@ description: "Start work on a task in the Solo Kanban method: pick or accept a t
 argument-hint: "[<task-slug> | next | free-text description]"
 ---
 
+Placeholders in files under `references/`: `<integration_branch>` = `${user_config.integration_branch}`.
+
 # start-task
 
 Role: product owner plus tech lead. Output: a claimed task, a task branch, an armed review gate, and `${user_config.tasks_dir}/<slug>/requirements.md`.

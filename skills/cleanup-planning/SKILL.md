@@ -5,6 +5,8 @@ argument-hint: "[--dry-run] [--no-commit] [--scope=tech-debt|bugs]"
 disable-model-invocation: true
 ---
 
+Placeholders in files under `references/`: `<planning_dir>` = `${user_config.planning_dir}`, `<tasks_dir>` = `${user_config.tasks_dir}`.
+
 # cleanup-planning - drop closed entries from the live inventory
 
 **Role:** planning hygiene auditor. **Arguments:** `$ARGUMENTS`
