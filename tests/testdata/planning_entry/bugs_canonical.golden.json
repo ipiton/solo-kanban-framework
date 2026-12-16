@@ -1,0 +1,13 @@
+{
+  "FIXTURE-OPEN-PLAIN": {"token": "open", "pullable": true, "closed": false},
+  "FIXTURE-OPEN-TRIGGER-READY": {"token": "open", "pullable": true, "closed": false},
+  "FIXTURE-BLOCKED-ON-CEO": {"token": "blocked", "pullable": false, "closed": false},
+  "FIXTURE-DONE-BY-EXECUTOR": {"token": "done", "pullable": false, "closed": true},
+  "FIXTURE-TRIGGER-PENDING-BOLD": {"token": "open", "pullable": false, "closed": false},
+  "FIXTURE-TRIGGER-PENDING-AFTER-CREATED": {"token": "open", "pullable": false, "closed": false},
+  "FIXTURE-TRIGGER-PENDING-OWN-LINE": {"token": "open", "pullable": false, "closed": false},
+  "FIXTURE-TRIGGER-READY-OWN-LINE": {"token": "open", "pullable": true, "closed": false},
+  "FIXTURE-TRIGGER-READY-INNER-BOLD": {"token": "open", "pullable": true, "closed": false},
+  "FIXTURE-TRIGGER-FIRED-PROSE": {"token": "open", "pullable": true, "closed": false},
+  "FIXTURE-TRIGGER-BELOW-INDENTED-ITEM": {"token": "open", "pullable": false, "closed": false}
+}
