@@ -1,7 +1,7 @@
 # Solo Kanban
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0-green.svg)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-public%20release-brightgreen.svg)](#status)
 
 Solo Kanban is a git-native delivery framework for solo developers working with AI coding agents.
@@ -29,71 +29,84 @@ The result is a lightweight process that gives AI agents enough structure to exe
 - **Specification before code:** non-trivial code changes get a short technical spec that starts with its **design premises** — what must be true about reality, and how each claim was confirmed.
 - **Quality gates:** every transition has a validation expectation; the important ones sit on the seam (a hook, a check) rather than in prose.
 - **Review before tests:** an independent review runs after implementation and before tests are written, and its verdict is a file that gates the next step.
-- **Archive on close:** completed workspaces move to `tasks/archive/<slug>/`.
+- **Archive on close:** completed workspaces move to `<tasks_dir>/archive/<slug>/`.
+
+## Install
+
+Solo Kanban 2.0 is a Claude Code plugin and a one-plugin marketplace in the same repository.
+
+```text
+/plugin marketplace add ipiton/solo-kanban-framework
+/plugin install solo-kanban@solo-kanban-framework
+```
+
+Claude Desktop: open the Code tab, click `+`, choose **Add plugins**, and add the marketplace `ipiton/solo-kanban-framework`, then install `solo-kanban`.
+
+The plugin puts `sk-*` executables on the PATH of the Bash tool while it is enabled. The two hooks are active automatically. Optional git pre-commit gate: run `sk-install-git-hooks` inside your repository.
 
 ## Pipeline
 
-```mermaid
-flowchart LR
-    A(start-task) --> B(research) --> C(spec) --> D(plan-task)
-    D --> E(implement) --> F(write-tests) --> G(testing)
-    G --> J(finalize) --> K(merge)
-    E -.->|Full tier| H(deep-review) -.->|verdict: pass| F
-    G -.->|R signal| I(deploy) -.-> J
-
-    style H stroke-dasharray: 5 5
-    style I stroke-dasharray: 5 5
+```text
+start-task -> research -> spec -> plan-task -> implement -> [deep-review -> review-fix] -> write-tests -> testing -> qa-check -> finalize -> merge-to-main
 ```
 
-The actual pipeline for a task is selected by its **tier**, derived from a Risk Profile of five signals: contract change (`C`), security (`S`), migration (`M`), cross-domain (`X`), runtime impact (`R`). See [`docs/workflow.md`](docs/workflow.md) `Step Matrix` for the full rules.
+Required steps come from the task type x size matrix plus risk signals; see [`docs/workflow.md`](docs/workflow.md). Review runs before tests, and its verdict (`review-verdict.json`) is a file that the `guard-review-verdict` hook checks before a test file may be created. `finalize` writes closure records on the task branch; `merge-to-main` is mechanical.
 
-| Tier | Trigger | Pipeline |
+## Skills
+
+| Skill | Purpose |
+|---|---|
+| `/solo-kanban:start-task` | pick and claim a task, create the workspace, risk profile |
+| `/solo-kanban:research` | bounded research pack |
+| `/solo-kanban:spec` | technical spec with design premises |
+| `/solo-kanban:plan-task` | implementation plan with a verify command per step |
+| `/solo-kanban:plan-improve` | refine the plan without resetting artifacts |
+| `/solo-kanban:implement` | step-by-step implementation, no test files |
+| `/solo-kanban:deep-review` | parallel expert review producing the verdict |
+| `/solo-kanban:review-fix` | fix review findings on the task branch |
+| `/solo-kanban:write-tests` | tests, only after a `pass` verdict |
+| `/solo-kanban:testing` | quality gates and behavioural confirmation |
+| `/solo-kanban:qa-check` | read-only Definition-of-Done check |
+| `/solo-kanban:finalize` | docs plus closure records on the task branch |
+| `/solo-kanban:merge-to-main` | mechanical merge into the integration branch |
+| `/solo-kanban:cleanup-planning` | remove closed work from the catalogs |
+
+## Configuration (userConfig)
+
+| Key | Default | Meaning |
 |---|---|---|
-| **Lightweight** | No signals | `implement → testing → finalize` |
-| **Standard** | 1-2 of `{C, X, R}` only | full pipeline above, `deep-review` skipped |
-| **Full** | any `S` / `M`, 3+ signals, or large diff | full pipeline above with `deep-review` mandatory between `implement` and `write-tests` |
+| `planning_dir` | `docs/planning` | NEXT, DONE, ROADMAP, DECISIONS and `entries/{bugs,backlog,tech-debt,epics}/` |
+| `integration_branch` | `main` | branch tasks merge into; direct edits are blocked there |
+| `main_branch_extra_paths` | empty | comma-separated path prefixes that may be edited directly on the integration branch (planning and task archive are always allowed) |
+| `tasks_dir` | `tasks` | per-task artifacts, including `review-verdict.json` |
 
-`finalize` combines documentation updates and task closure on the task branch — docs, follow-ups, `DONE.md` / `NEXT.md`, archive movement, and a final sync with the integration branch. `merge` is pure mechanics and writes no planning files.
+Outside Claude Code (tests, git hooks) the scripts read `SOLO_KANBAN_PLANNING_DIR`, `SOLO_KANBAN_INTEGRATION_BRANCH`, `SOLO_KANBAN_MAIN_BRANCH_EXTRA_PATHS`, `SOLO_KANBAN_TASKS_DIR`.
 
-A complete worked example — every artifact filled in for one real task — lives in [`examples/sample-task/`](examples/sample-task/).
+## Tools (`bin/`)
+
+`sk-plan`, `sk-entry`, `sk-epics`, `sk-dedup`, `sk-closure`, `sk-check-record-action`, `sk-done-merge-driver`, `sk-review-gate`, `sk-review-triage`, `sk-judge-quote`, `sk-task-marker`, `sk-planning-source`, `sk-install-git-hooks`. All accept `--help`. They need only `python3` and `git`.
 
 ## Repository Layout
 
 ```text
-solo-kanban/
-  docs/                  Method, workflow, agent policies, artifact contract, agent guidance
-  templates/planning/    NEXT, DONE, BUGS, TECH-DEBT, BACKLOG, DECISIONS, ROADMAP
-  templates/task/        requirements, research, spec, implementation checklist
-  agents/claude/commands Claude command files for the workflow verbs
-  agents/codex/skills    Codex skills for core/planning/delivery/finalize
-  examples/minimal/      Minimal project layout
+.claude-plugin/   plugin.json, marketplace.json
+skills/           pipeline skills (SKILL.md + references)
+agents/           plugin subagents (review-readonly)
+hooks/            hooks.json, guard-review-verdict.py, guard-main-branch.py
+bin/              sk-* executables, bin/lib/ implementation
+templates/        task, planning, entries, git
+docs/             method, workflow, artifact contract, agent policies
+tests/            pytest suite
+integrations/     Codex adapters (not part of the plugin)
+examples/         worked examples
 ```
 
-## Quick Start
+## Migrating from 1.1
 
-1. Copy `templates/planning/*.md` into your project planning directory, for example `docs/planning/`.
-2. Copy `templates/task/*.md` into `tasks/templates/`.
-3. Add the workflow summary from `docs/workflow.md` and the rules from `docs/agent-policies.md` to your repository agent instructions.
-4. Optional: copy `agents/claude/commands/*.md` into your Claude commands directory.
-5. Optional: copy `agents/codex/skills/*` into your Codex skills directory.
-6. For every task, classify the Risk Profile and create `tasks/<slug>/` from the task templates. Trivial sub-lightweight changes (comments, formatting, obvious typos) may skip the workspace and live as a one-line `DONE.md` entry plus the commit.
-7. Keep `NEXT.md` and `DONE.md` as the source of truth for work state.
-
-A minimal project layout looks like this:
-
-```text
-your-repo/
-  docs/planning/NEXT.md
-  docs/planning/DONE.md
-  docs/planning/BUGS.md
-  docs/planning/TECH-DEBT.md
-  docs/planning/BACKLOG.md
-  docs/planning/DECISIONS.md
-  docs/planning/archive/         # past months of DONE.md and DECISIONS.md
-  tasks/templates/*.md
-  tasks/<active-task>/*.md
-  tasks/archive/<closed-task>/*.md
-```
+1. Install the plugin; the Claude command files in `agents/claude/commands/` are gone, use `/solo-kanban:<skill>`.
+2. Move monolithic `BUGS.md`, `BACKLOG.md`, `TECH-DEBT.md` into `entries/<kind>/<SLUG>.md` (see `templates/planning/entries/README.md`) and run `sk-plan validate`.
+3. Set `planning_dir` and `tasks_dir` if you do not use the defaults.
+4. Codex adapters moved to `integrations/codex/`.
 
 ## Documentation
 
@@ -102,12 +115,12 @@ your-repo/
 - `docs/agent-policies.md` defines refactoring, retry, agent boundary, discovery cost, and enforcement policies.
 - `docs/artifact-contract.md` defines the file formats.
 - `docs/ai-agent-playbook.md` explains how AI agents should use the framework.
-- `agents/claude/commands/*.md` contains Claude command adapters.
-- `agents/codex/skills/*/SKILL.md` contains Codex skill adapters.
+- `skills/*/SKILL.md` contains the Claude Code skills.
+- `integrations/codex/skills/*/SKILL.md` contains Codex skill adapters.
 
 ## Status
 
-Version 1.1.0 — review moved before tests with a file-based verdict, design premises in the spec, and a set of planning and agent policies proven in daily use since 1.0. See [CHANGELOG.md](CHANGELOG.md). The framework intentionally avoids project-specific deployment, infrastructure, database, or application rules. Add local rules in your own repository on top of this baseline.
+Version 2.0.0 — packaged as a Claude Code plugin and marketplace, with a file-per-entry planning catalog, executable gates and two hooks. See [CHANGELOG.md](CHANGELOG.md). The framework intentionally avoids project-specific deployment, infrastructure, database, or application rules. Add local rules in your own repository on top of this baseline.
 
 ## Contributing
 
