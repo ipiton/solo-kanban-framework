@@ -55,6 +55,8 @@ except Exception as _exc:  # noqa: BLE001
 SCHEMA_VERSION = 1
 LINK_VALUE = re.compile(rf"{pe.SLUG_PATTERN}(?:, {pe.SLUG_PATTERN})*")
 REGULAR_MODES = frozenset({"100644", "100755"})
+KEEP_FILE = ".gitkeep"  # keeps an empty kind directory in git
+ROOT_README = "README.md"  # the only file allowed in the catalog root
 # The child -> epic link is `Parent` only; prose like "epic [`X.md`]" in `Refs` of these kinds is a violation.
 EPIC_PROSE_KINDS = ("bugs", "backlog", "epics", "tech-debt")
 EPIC_PROSE = re.compile(r"epic \[`[^`]+\.md`\]")
@@ -278,9 +280,12 @@ def load(root: Path, staged: bool) -> Catalog:
     # "No catalog => nothing to check" holds only while nothing has moved into it. A kind from
     # CATALOG_KINDS with no files at all is a deleted registry, not emptiness (otherwise a
     # `git rm` of the whole catalog would pass the gate green).
+    # `<kind>/.gitkeep` keeps an empty kind alive in git (a fresh project has no entries yet);
+    # `git rm -r` of the kind removes it too, so the deleted-registry case is still caught.
     for k in kinds:
         if not any(n.rel.startswith(k + "/") for n in nodes):
-            cat.flag(cat.path(k), "kind-missing", "kind from CATALOG_KINDS has no files")
+            cat.flag(cat.path(k), "kind-missing", f"kind from CATALOG_KINDS has no files (add {k}/{KEEP_FILE} to an empty kind)")
+    nodes = [n for n in nodes if not (n.rel.count("/") == 1 and n.rel.endswith("/" + KEEP_FILE))]
     for d in sorted(dirs):
         parts = d.split("/")
         if len(parts) == 1 and d not in kinds:
@@ -292,6 +297,8 @@ def load(root: Path, staged: bool) -> Catalog:
     for node in nodes:
         parts = node.rel.split("/")
         if len(parts) == 1:
+            if node.rel == ROOT_README and node.kind == "file":
+                continue  # the catalog's own description, shipped by the planning template
             cat.flag(cat.path(node.rel), "stray-file", "file in the catalog root")
         elif parts[0] not in kinds or len(parts) > 2:
             continue  # the path is already covered by its directory violation (stray-dir / subdirectory)

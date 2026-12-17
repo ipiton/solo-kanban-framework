@@ -119,6 +119,18 @@ def test_base_catalog_is_clean():
         assert found(build(tmp, BASE)) == set()
 
 
+def test_fresh_catalog_with_keep_files_is_clean():
+    """Catches: a fresh project (only `<kind>/.gitkeep` and the root README) fails validate."""
+    with tempfile.TemporaryDirectory() as tmp, cutover("bugs"):
+        assert found(build(tmp, {"bugs/.gitkeep": "", "README.md": "# catalog\n"})) == set()
+
+
+def test_deleted_kind_is_still_caught():
+    """Catches: the keep-file carve-out hides a kind removed with `git rm -r`."""
+    with tempfile.TemporaryDirectory() as tmp, cutover("bugs"):
+        assert found(build(tmp, {"README.md": "# catalog\n"})) == {("bugs", "kind-missing")}
+
+
 MUTATIONS: dict[str, tuple[dict[str, str | bytes], set[tuple[str, str]]]] = {
     # name: (addition/replacement to BASE, expected FULL set of violations)
     "V1 kind outside CATALOG_KINDS": ({"tech/X.md": entry("X")}, {("tech", "stray-dir")}),
