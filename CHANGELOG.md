@@ -11,7 +11,8 @@ Packaged as a Claude Code plugin and marketplace (`solo-kanban@solo-kanban-frame
 - `.claude-plugin/plugin.json` (with `userConfig`: `planning_dir`, `integration_branch`, `main_branch_extra_paths`, `tasks_dir`) and `.claude-plugin/marketplace.json`.
 - 14 skills under `skills/`, invoked as `/solo-kanban:<name>`: start-task, research, spec, plan-task, plan-improve, implement, deep-review, review-fix, write-tests, testing, qa-check, finalize, merge-to-main, cleanup-planning. Plugin subagent `review-readonly`.
 - Executables in `bin/` (python3 stdlib only): `sk-plan`, `sk-entry`, `sk-epics`, `sk-dedup`, `sk-closure`, `sk-check-record-action`, `sk-done-merge-driver`, `sk-review-gate`, `sk-review-triage`, `sk-judge-quote`, `sk-task-marker`, `sk-planning-source`, `sk-install-git-hooks`.
-- Hooks: `guard-review-verdict` (no new test files before `gate: pass`) and `guard-main-branch` (no direct edits on the integration branch outside planning paths and `main_branch_extra_paths`).
+- Hooks: `guard-review-verdict` (no new test files before `gate: pass`) and `guard-main-branch` (no direct edits on the integration branch outside planning paths and `main_branch_extra_paths`). A `SessionStart` hook exports set options as `SOLO_KANBAN_*` to the Bash tool.
+- `<kind>/.gitkeep` keeps an empty catalog kind valid for `sk-plan validate`; `README.md` is allowed in the catalog root.
 - File-per-entry planning catalog (`entries/{bugs,backlog,tech-debt,epics}/<SLUG>.md`) with integrity validation, closure declarations (`closes:`), the record-equals-action check, and a DONE merge driver.
 - Entry templates in `templates/entries/`, a pytest suite in `tests/`.
 

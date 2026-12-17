@@ -80,7 +80,9 @@ Required steps come from the task type x size matrix plus risk signals; see [`do
 | `main_branch_extra_paths` | empty | comma-separated path prefixes that may be edited directly on the integration branch (planning and task archive are always allowed) |
 | `tasks_dir` | `tasks` | per-task artifacts, including `review-verdict.json` |
 
-Outside Claude Code (tests, git hooks) the scripts read `SOLO_KANBAN_PLANNING_DIR`, `SOLO_KANBAN_INTEGRATION_BRANCH`, `SOLO_KANBAN_MAIN_BRANCH_EXTRA_PATHS`, `SOLO_KANBAN_TASKS_DIR`.
+Outside Claude Code (tests, git hooks) the scripts read `SOLO_KANBAN_PLANNING_DIR`, `SOLO_KANBAN_INTEGRATION_BRANCH`, `SOLO_KANBAN_MAIN_BRANCH_EXTRA_PATHS`, `SOLO_KANBAN_TASKS_DIR`. Inside a session a `SessionStart` hook exports the options you set into these variables for every Bash command, so `sk-*` run from a skill see your configuration. The pre-commit installed by `sk-install-git-hooks` records the planning dir at install time: re-run it after changing `planning_dir`.
+
+An empty catalog kind keeps a `.gitkeep` (the planning template ships one per kind); without it `sk-plan validate` reports the kind as deleted.
 
 ## Tools (`bin/`)
 
