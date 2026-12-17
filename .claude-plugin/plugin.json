@@ -1,0 +1,34 @@
+{
+  "name": "solo-kanban",
+  "version": "2.0.0",
+  "description": "Solo Kanban method as a Claude Code plugin: pipeline skills (research, spec, plan, implement, deep-review, tests, QA, finalize), file-per-entry planning catalog tools, review gate and main-branch guard hooks.",
+  "author": { "name": "ipiton" },
+  "license": "MIT",
+  "keywords": ["kanban", "workflow", "planning", "code-review", "solo", "agents"],
+  "userConfig": {
+    "planning_dir": {
+      "type": "directory",
+      "title": "Planning directory",
+      "description": "Repository-relative directory with NEXT.md, DONE.md, ROADMAP.md, DECISIONS.md and entries/{bugs,backlog,tech-debt,epics}/",
+      "default": "docs/planning"
+    },
+    "integration_branch": {
+      "type": "string",
+      "title": "Integration branch",
+      "description": "Branch that tasks merge into; direct edits on it are blocked except planning paths",
+      "default": "main"
+    },
+    "main_branch_extra_paths": {
+      "type": "string",
+      "title": "Extra paths editable on the integration branch",
+      "description": "Comma-separated repo-relative path prefixes (for example VERSION,CHANGELOG.md)",
+      "default": ""
+    },
+    "tasks_dir": {
+      "type": "string",
+      "title": "Tasks directory",
+      "description": "Repository-relative directory for per-task artifacts (research.md, Spec.md, review-verdict.json)",
+      "default": "tasks"
+    }
+  }
+}

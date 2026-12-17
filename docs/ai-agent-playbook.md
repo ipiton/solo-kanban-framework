@@ -1,116 +1,67 @@
 # AI Agent Playbook
 
-Solo Kanban works best when AI agents treat repository artifacts as the source of truth and chat as an execution channel.
+Solo Kanban works best when an AI agent treats repository artifacts as the source of truth and chat as an execution channel. This is the short version of how an agent behaves inside the `solo-kanban` plugin; the detail is in [`workflow.md`](workflow.md), [`agent-policies.md`](agent-policies.md), and [`artifact-contract.md`](artifact-contract.md).
 
 ## Priority Order
 
-1. Current user instruction.
-2. Repository-specific agent instructions.
-3. Solo Kanban workflow, agent policies, and artifact contract.
-4. General coding style preferences.
+1. The current instruction of the user.
+2. The repository's own agent instructions (`AGENTS.md`, `CLAUDE.md`).
+3. The Solo Kanban workflow, agent policies, and artifact contract.
+4. General coding-style preferences.
 
 If these conflict, obey the more specific and safer instruction.
 
+## The Loop
+
+```text
+/solo-kanban:start-task  ->  research  ->  spec  ->  plan-task  ->  implement
+   ->  [deep-review -> review-fix]  ->  write-tests  ->  testing  ->  finalize  ->  merge-to-main
+```
+
+Which steps a task needs comes from the **type x size** cell of the Step Matrix (`workflow.md`). The one rule to remember: **if the task writes a test file, `deep-review` runs first and must leave `review-verdict.json` with `gate: pass`** — a hook refuses test files until then.
+
 ## Before Coding
 
-1. Read local repository instructions.
-2. Read `NEXT.md`, the owner inbox, and the active task workspace.
-3. Read `requirements.md` (including its **Risk Profile**), `research.md`, `Spec.md`, and `tasks.md` when they exist.
-4. Confirm the task's tier (`Lightweight` / `Standard` / `Full`) from the Risk Profile in `requirements.md`. The tier selects the required pipeline — see `docs/workflow.md` `Step Matrix`.
-5. Inspect current code before proposing changes. Delegate wide searches to a read-only sub-agent — see `docs/agent-policies.md` § Discovery Cost.
-6. State assumptions when scope is ambiguous.
-7. If new risk signals appear mid-task (security implication, migration need, cross-domain reach), update the Risk Profile in `requirements.md` before continuing — the tier may escalate.
+1. Read the repository's agent instructions.
+2. Read `NEXT.md` (flow rules, WIP, Queue) and the owner inbox, then the active workspace `tasks/<slug>/`.
+3. Read `requirements.md` (including the **Risk Profile**), then `research.md`, `Spec.md`, and `tasks.md` when they exist.
+4. Inspect the current code before proposing changes. Delegate wide searches to a read-only sub-agent.
+5. State assumptions when scope is ambiguous; stop and ask when it changes the solution.
+6. If a new risk signal appears mid-task (security, migration, cross-domain reach), update the Risk Profile before going on: the required steps may grow.
 
 ## During Work
 
-- Keep diffs scoped to the active task.
-- Do not silently widen scope.
-- Do not revert unrelated user changes.
+- Keep diffs scoped to the active task; do not silently widen scope or revert unrelated changes.
 - Prefer existing project patterns over new abstractions.
-- Validate at system boundaries: user input, external services, auth, permissions, data migrations.
-- Update `tasks.md` as work progresses.
-- Record deviations from `Spec.md` where they happen.
-- Classify a failure before retrying it — see `docs/agent-policies.md` § Retry Policy.
+- Validate at system boundaries: user input, external services, auth, permissions, migrations.
+- Update `tasks.md` as you go and record deviations from `Spec.md` where they happen.
+- Classify a failure before retrying it (`agent-policies.md` § Retry Policy); two failed gates in a row means stop and diagnose.
+- Label what you say: fact, inference, or hypothesis (`agent-policies.md` § Honesty Rules). Verify before claiming "done".
 
-## Research Mode
+## Step By Step
 
-Use research when the task has external dependencies, multiple viable approaches, security implications, performance uncertainty, infrastructure risk, migration risk, or clear uncertainty.
+| Step | What the agent does |
+|---|---|
+| `research` | answers the questions that cannot be decided from memory; level 1-3 by the number of triggers; options with a `Generation:` line; records what it found, not what it hoped |
+| `spec` | writes the **Design Premises** first (what must be true about reality, each with a class: `measured`, `call-path-traced`, `code-read`, `assumed`); never upgrades a class it did not earn |
+| `plan-task` / `plan-improve` | steps small enough to verify, each with a `verify:` command; `--parallel` only for disjoint write scopes |
+| `implement` | one step at a time: code, run its `verify:`, re-read the change; no test files here |
+| `deep-review` | independent review of the diff against the spec's premises and the git history; the verdict goes through `sk-review-gate` into `review-verdict.json`, called from the tree of the branch under review |
+| `review-fix` | fixes `fix` and `defer` findings in the same task; files in the catalog only heavy ones |
+| `write-tests` | starts only when the verdict is `pass`; maps success criteria and invariants to tests; no tests that only confirm mocks |
+| `testing` | the strongest practical checks for the changed area; reports skipped checks as skipped, never as passed |
+| `qa-check` | read-only Definition of Done check, per item pass/warn/fail |
+| `finalize` | Phase 1: docs and owner-inbox markers. Phase 2: follow-ups into the catalog, closure line in `DONE.md`, `NEXT.md`, archive, and a last sync with the integration branch — all on the task branch |
+| `merge-to-main` | mechanical: merge, push, delete the branch; writes no planning files |
 
-Research output should include:
+## Planning Hygiene
 
-- the questions asked;
-- facts discovered;
-- options considered, and how they were generated;
-- the chosen decision;
-- inputs that must appear in the spec.
-
-Use `research --grounded` when the user needs evidence-only verification. In this mode, separate facts from assumptions and attach each meaningful claim to code, docs, logs, specs, or cited sources.
-
-When a wrong choice is expensive, generate options with independent read-only agents, one lens each (`minimal-diff`, `reuse-first`, `reversibility`, `operational`). Merge them yourself, and record convergence as data, not as proof.
-
-Store data that cannot be re-obtained from the repository in `tasks/<slug>/evidence/`.
-
-## Spec Mode
-
-Before the target design, write the **Design Premises**: what must be true about reality for the design to work, and how each claim was confirmed (`measured`, `call-path-traced`, `code-read`, or `assumed`). Do not upgrade a class you did not earn — reading code is not a measurement. Every `assumed` premise also goes into `Open Questions` or `Rollout / Rollback`.
-
-## Planning Mode
-
-Use `plan-task` to turn requirements, research, and spec decisions into concrete implementation steps. Each step should be small enough to verify and carry its own `verify:` command.
-
-Use `plan-task --parallel` only when independent lanes have disjoint write scopes and can be verified separately.
-
-Use `plan-improve` when the existing plan needs better ordering, narrower steps, or clearer verification after implementation, testing, or review feedback.
-
-## Implementation Mode
-
-Implement from `tasks.md`. If the plan is wrong, update it with the reason instead of improvising silently.
-
-For each step: write the code, run the step's `verify:` command, re-read the change against the rules, fix what you find. Do not write test files in `implement` — they are written in `write-tests`, after the review verdict.
-
-For risky work, use small commits and run checks between phases. For refactors, follow `docs/agent-policies.md` § Refactoring Policy.
-
-## Review Mode
-
-`deep-review` runs **after `implement` and before `write-tests`**, once every implementation step in `tasks.md` is checked.
-
-It is **mandatory** when any `S` or any `M` signal is present, for any pre-release review, or when three or more risk signals apply. It is **discretionary** for large diffs (>~200 LOC) without `S` / `M`, for combined `C+X` signals, for novel patterns, or when the author has reasoned doubt. When discretionary, a skip must be recorded with a reason.
-
-Treat self-audit by the implementer as additive, not substitutive — for mandatory triggers, an independent perspective is required. Check the Spec's Design Premises against the code and history, not only the code against the spec.
-
-Classify each finding by **severity** (`blocker | major | minor | nit`) and **disposition** (`fix-here | defer-bug | defer-tech-debt | defer-backlog | reject`). Record findings in `tasks/<slug>/review-findings.md` and the verdict in `tasks/<slug>/review-verdict.json`. Produce the verdict from the tree of the branch under review.
-
-## Testing Mode
-
-`write-tests` starts only when the verdict is `pass` (or when no deep-review was required). Map success criteria and invariants to tests; avoid tests that only confirm mocks.
-
-`testing` runs the strongest practical checks for the changed area. If full checks are too expensive or unavailable, run targeted checks and report the gap. Behavioral findings deferred from review are confirmed or refuted here.
-
-Never present skipped tests as passing tests.
-
-Use `qa-check` for read-only Definition of Done verification. It should report status per item and avoid mutating planning state.
-
-## Finalize Mode
-
-`finalize` replaces separate documentation and close commands. Treat it as two phases, both on the task branch:
-
-1. Phase 1: update docs, changelog, release notes, or knowledge artifacts affected by the task; set owner inbox markers for anything that now waits on the owner.
-2. Phase 2: close the task, capture follow-ups, write `DONE.md` and `NEXT.md`, archive the workspace, and sync with the integration branch as the last step.
-
-Before finalizing a task:
-
-1. Confirm success criteria.
-2. Confirm checks and skipped-check reasons.
-3. Confirm the review verdict is `pass` when deep-review ran.
-4. Move follow-ups into `BUGS.md`, `TECH-DEBT.md`, or `BACKLOG.md`.
-5. Update documentation when behavior or process changed.
-6. Archive the task workspace, including review artifacts and `evidence/`.
-7. Add a compact `DONE.md` outcome; delete the WIP line from `NEXT.md` rather than commenting it out.
-
-`merge` is mechanical: merge, push, delete the branch. It writes no planning files and can be handed to a cheaper model or a script.
+- A closed entry is **deleted** (`sk-plan close <SLUG>`), and a `closes:` line goes into `DONE.md`. Never comment entries out.
+- Follow-ups are filed as catalog entries (`entries/bugs/`, `entries/tech-debt/`, `entries/backlog/`) in the canonical form; run `sk-plan validate` before committing planning files.
+- A record that waits on a measurement carries a fork `<outcome> ⟹ <action>` and an executor.
+- If the owner needs to do something, do not just say so in chat: put a marker (`Trigger: owner ready`, `Blocked-by:`, `Waiting-on:`) in the planning entry so the owner inbox shows it.
+- Search the journals through `sk-planning-source`, not by path: it reads the current file and the archives, and tells "found nothing" from "could not read".
 
 ## Stop Conditions
 
-Stop and ask the user when requirements are unclear, the task needs slicing, security or data risk appears outside scope, a gate fails twice in a row, or merge conflicts require product judgment.
-
-If the owner needs to do something, do not just say so in chat — put a marker in the planning entry so the owner inbox shows it.
+Stop and ask the user when requirements are unclear, the task needs slicing, a security or data risk appears outside scope, a gate fails twice in a row, or merge conflicts need product judgment.

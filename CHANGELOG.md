@@ -2,6 +2,35 @@
 
 All notable changes to Solo Kanban are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at the artifact-contract level.
 
+## [2.0.0] - 2026-12-16
+
+Packaged as a Claude Code plugin and marketplace (`solo-kanban@solo-kanban-framework`).
+
+### Added
+
+- `.claude-plugin/plugin.json` (with `userConfig`: `planning_dir`, `integration_branch`, `main_branch_extra_paths`, `tasks_dir`) and `.claude-plugin/marketplace.json`.
+- 14 skills under `skills/`, invoked as `/solo-kanban:<name>`: start-task, research, spec, plan-task, plan-improve, implement, deep-review, review-fix, write-tests, testing, qa-check, finalize, merge-to-main, cleanup-planning. Plugin subagent `review-readonly`.
+- Executables in `bin/` (python3 stdlib only): `sk-plan`, `sk-entry`, `sk-epics`, `sk-dedup`, `sk-closure`, `sk-check-record-action`, `sk-done-merge-driver`, `sk-review-gate`, `sk-review-triage`, `sk-judge-quote`, `sk-task-marker`, `sk-planning-source`, `sk-install-git-hooks`.
+- Hooks: `guard-review-verdict` (no new test files before `gate: pass`) and `guard-main-branch` (no direct edits on the integration branch outside planning paths and `main_branch_extra_paths`). A `SessionStart` hook exports set options as `SOLO_KANBAN_*` to the Bash tool.
+- `<kind>/.gitkeep` keeps an empty catalog kind valid for `sk-plan validate`; `README.md` is allowed in the catalog root.
+- File-per-entry planning catalog (`entries/{bugs,backlog,tech-debt,epics}/<SLUG>.md`) with integrity validation, closure declarations (`closes:`), the record-equals-action check, and a DONE merge driver.
+- Entry templates in `templates/entries/`, a pytest suite in `tests/`.
+
+### Changed
+
+- Step Matrix is type x size with risk signals that only raise a cell; review-before-tests is enforced by the hook instead of prose.
+- Docs rewritten from the evolved process; the queue policy is a section of `docs/workflow.md`.
+- Codex adapters moved from `agents/codex/` to `integrations/codex/`.
+
+### Removed
+
+- `agents/claude/commands/*` (replaced by skills) and the `deploy` command (deployment is project-specific).
+- Monolithic `BUGS.md`, `BACKLOG.md`, `TECH-DEBT.md` templates (replaced by the catalog layout).
+
+### Upgrading From 1.1
+
+Install the plugin, move registry monoliths into catalog entries and run `sk-plan validate`, set `planning_dir` / `tasks_dir` if they differ from `docs/planning` / `tasks`, and replace copied command files with `/solo-kanban:<skill>`. See the README migration section.
+
 ## [1.1.0] - 2026-09-29
 
 Four months of daily use of the framework, folded back into the public baseline. The risk-driven Step Matrix from 1.0 is unchanged; the order inside the execution phase, the spec, the closure model, and the planning rules are what moved.

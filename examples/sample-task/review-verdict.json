@@ -1,0 +1,19 @@
+{
+  "detail": "",
+  "findings": "review-input.json",
+  "fix_paths": [],
+  "gate": "pass",
+  "generated_at": "2026-04-13T10:12:00+00:00",
+  "generated_by": "bin/lib/gate.py",
+  "quote_check": "not_required",
+  "quote_failures": [],
+  "reason": "triage_pass",
+  "schema_version": 1,
+  "slug": "users-me-last-login",
+  "tree_branch": "feature/users-me-last-login",
+  "tree_check": "match",
+  "triage_exit": 0,
+  "triage_stderr": "",
+  "triage_stdout": "# Triage - feature/users-me-last-login\ndiff: 24 LOC | competencies: 2 | reviewer=opus judge=sonnet\n\nfindings: 1 raw -> FIX 0 / DEFER 0 / DROP 1 (drop_rate 100%, zeroed by judge 0%)\nunknown: 0 blocking / 0 noted\n\n## SANITY\n  - [warn] drop_rate 100% >40% - domain agents are noisy, tighten the prompts\n\nVERDICT: PASS\n",
+  "verdict": "PASS"
+}

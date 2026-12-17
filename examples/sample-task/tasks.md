@@ -55,4 +55,4 @@ based_on:
 - [x] OpenAPI updated and regenerated.
 - [x] Frontend ticket FE-2104 unblocked (notified in channel).
 - [x] `Spec.md` deviations recorded — none (implementation matched spec).
-- [x] No follow-ups for `BUGS.md`, `TECH-DEBT.md`, or `BACKLOG.md`.
+- [x] No follow-up entries needed in the catalog (`entries/bugs/`, `entries/tech-debt/`, `entries/backlog/`).

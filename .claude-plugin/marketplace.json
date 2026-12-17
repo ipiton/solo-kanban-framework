@@ -1,0 +1,14 @@
+{
+  "name": "solo-kanban-framework",
+  "owner": {
+    "name": "ipiton"
+  },
+  "description": "Marketplace for the Solo Kanban plugin.",
+  "plugins": [
+    {
+      "name": "solo-kanban",
+      "source": "./",
+      "description": "Solo Kanban method: pipeline skills, planning catalog tools, review gate and branch guard hooks."
+    }
+  ]
+}
