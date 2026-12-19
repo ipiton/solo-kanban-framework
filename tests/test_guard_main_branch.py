@@ -567,7 +567,7 @@ def _run_all() -> int:
         mut_hook = os.path.join(mut_plugin, "hooks", "guard-main-branch.py")
         with open(GUARD, encoding="utf-8") as fh:
             src = fh.read()
-        anchor = 'def decide(branch: str, root: str, file_path: str) -> tuple[int, str]:'
+        anchor = 'def decide(branch: str, root: str, file_path: str, pc=None) -> tuple[int, str]:'
         assert anchor in src, "decide() signature changed - update the injection anchor"
         body_start = src.index(anchor)
         doc_end = src.index('"""', src.index('"""', body_start) + 3) + 3  # end of decide()'s docstring

@@ -31,6 +31,13 @@ bypass, accepted: extending the body or table of an existing test, replacing tes
 test B in one edit, a declaration form outside the regex. Nature of the write unknown
 => the old behaviour (deny without a verdict).
 
+EXEMPT WORKTREES (project layer, v2.1). `.claude/solo-kanban/config.json` of the MAIN tree
+may list `review_gate.exempt_worktree_dirs`: worktrees created exactly one level inside such
+a directory (a pipeline without `/deep-review`, e.g. an autonomous runner) are not armed.
+See `is_exempt_worktree()`: location is verified through git files, the list is read only
+from the main tree (a worktree cannot exempt itself), a confirmed task marker cancels the
+exemption, and any failure means "not exempt".
+
 ARMING -- POSITIVE EVIDENCE. The hook wakes up only if the target file's tree has a
 `<tasks_dir>/<slug>/` directory, i.e. the task has been started in the pipeline. An
 ad-hoc test edit on a branch without a task is not a "gate bypass" but work to which
@@ -382,7 +389,71 @@ def name_slug_candidates(repo_root: str) -> list[str]:
     return [c for c in dict.fromkeys(out) if c]
 
 
-def load_verdict(repo_root: str) -> dict:
+def main_tree_of_worktree(repo_root: str) -> str | None:
+    """Root of the MAIN tree for a linked worktree, by reading git files. None otherwise.
+
+    The tree must be a worktree (`.git` is a pointer file), its `commondir` must lead to
+    `<main>/.git` (a directory named `.git`; a bare repository has no main tree => None).
+    """
+    if not os.path.isfile(os.path.join(repo_root, ".git")):
+        return None
+    git_dir = resolve_git_dir(repo_root)
+    if git_dir is None:
+        return None
+    try:
+        with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as fh:
+            common = fh.read().strip()
+    except OSError:
+        return None
+    if not common:
+        return None
+    if not os.path.isabs(common):
+        common = os.path.join(git_dir, common)
+    common = os.path.realpath(common)
+    if os.path.basename(common) != ".git" or not os.path.isdir(common):
+        return None
+    return os.path.dirname(common)
+
+
+def exempt_worktree_dir(repo_root: str, pc_loader=None) -> str | None:
+    """The `exempt_worktree_dirs` entry that exempts this tree, or None.
+
+    THE SIGN IS LOCATION, VERIFIED THROUGH GIT, NOT A PATH NAME (port of Sema's
+    `is_forge_worktree`): the tree must be a linked worktree of THIS repository and its
+    directory must lie exactly in `<main>/<dir>/`. A directory merely named
+    `<dir>/x` with its own `.git` (a separate `git init`), a worktree nested deeper, or a
+    worktree of another repository does not qualify.
+
+    The list is read from the MAIN tree's config through `pc_loader(main_root)` (default:
+    `load_project_config`; `--staged` passes a loader that reads the integration branch
+    from git). A worktree's own copy of config.json is never consulted, so a worktree
+    cannot exempt itself. A rejected config (error) exempts nothing. Any failure => None
+    => ordinary arming: no weakening by mistake. File reads only, no subprocess.
+    """
+    try:
+        main_root = main_tree_of_worktree(repo_root)
+        if main_root is None:
+            return None
+        if pc_loader is None:
+            pc_loader = _sk_config().load_project_config
+        pc = pc_loader(main_root)
+        if pc.error is not None:
+            return None
+        parent = os.path.dirname(os.path.realpath(repo_root))
+        for d in pc.exempt_worktree_dirs:
+            if parent == os.path.realpath(os.path.join(main_root, d)):
+                return d
+        return None
+    except Exception:  # noqa: BLE001 - any failure means "not exempt"
+        return None
+
+
+def is_exempt_worktree(repo_root: str, pc_loader=None) -> bool:
+    """The tree is exempt from the review gate by the main tree's project config."""
+    return exempt_worktree_dir(repo_root, pc_loader) is not None
+
+
+def load_verdict(repo_root: str, pc_loader=None) -> dict:
     """I/O for `decide`: is the task armed and what lies in the artifact.
 
     Returns an extract; the interpretation is `decide`'s, here is only reading:
@@ -403,6 +474,18 @@ def load_verdict(repo_root: str) -> dict:
 
     marker = read_task_marker(repo_root)
     marker_ok = confirmed(marker)
+
+    # Exempt worktree -- here, not in `decide()`: the decision table stays pure and the
+    # outcome is the same as row 5 ("nobody to demand a verdict from"). ONLY WITHOUT A
+    # CONFIRMED MARKER: the marker is written by the human pipeline (`sk-task-marker`); a
+    # marker in an exempt tree means `/deep-review` -> `/review-fix` runs there, and the
+    # premise "this pipeline has no review" does not hold for that session.
+    if not marker_ok:
+        exempt = exempt_worktree_dir(repo_root, pc_loader)
+        if exempt is not None:
+            return {"armed": False, "slug": None, "path": None,
+                    "verdict": None, "error": None, "detail": "exempt_worktree",
+                    "exempt_dir": exempt, "from_marker": False, "branch": None}
     name_hit = next((c for c in name_slug_candidates(repo_root) if confirmed(c)), None)
 
     # MARKER vs TREE DISAGREEMENT -- REFUSAL, NOT PICKING THE FIRST.
@@ -773,6 +856,43 @@ def staged_mode() -> int:
             i += 2
         entries.append((status, old, rel))
 
+    # Exempt worktrees read the list from the INTEGRATION BRANCH in git, not from the main
+    # tree's disk: an uncommitted config.json (written through Bash, where the Edit hook does
+    # not fire) must not disarm the commit check. Missing there => no exemption.
+    sk = _sk_config()
+    staged_pcs: dict = {}
+
+    def committed_pc(main_root):
+        if main_root not in staged_pcs:
+            spec = f"{sk.integration_branch()}:{sk.PROJECT_CONFIG_REL}"
+            pc = sk.ProjectConfig(path=spec)
+            try:
+                res = subprocess.run(["git", "-C", main_root, "show", spec], capture_output=True)
+            except OSError:
+                res = None
+            if res is not None and res.returncode == 0:
+                if len(res.stdout) > sk.CONFIG_READ_LIMIT:
+                    pc = sk.ProjectConfig(error="too large", path=spec)
+                else:
+                    try:
+                        pc = sk.parse_project_config(res.stdout.decode("utf-8"), spec)
+                    except UnicodeDecodeError:
+                        pc = sk.ProjectConfig(error="not valid UTF-8", path=spec)
+            staged_pcs[main_root] = pc
+        return staged_pcs[main_root]
+
+    # An exemption must leave a trace here: otherwise how often the gate is disarmed is not
+    # measurable. Only in `--staged`: the PreToolUse path stays silent (it would print on
+    # every test write).
+    exempted = []
+
+    def loader(root):
+        record = load_verdict(root, committed_pc)
+        if record.get("detail") == "exempt_worktree" and root not in exempted:
+            exempted.append(root)
+            sys.stderr.write(f"exempt_worktree: {root} ({record.get('exempt_dir')})\n")
+        return record
+
     # The residual bypass of rule 4-bis must stay measurable, or the decision to keep
     # or revert 4-bis would be made blind. Only files that would be denied without
     # `change` are counted -- i.e. those passed by 4-bis specifically, not by an
@@ -783,13 +903,13 @@ def staged_mode() -> int:
     for status, old, rel in entries:
         target = os.path.join(repo_root, rel)
         change = staged_change(status, old, rel) if is_test_path(rel) else None
-        code, message = decide(target, repo_root, load_verdict, change)
+        code, message = decide(target, repo_root, loader, change)
         if code != 0:
             violations += 1
             if message:
                 sys.stderr.write(message)
         elif change is not None and change[0] is not None \
-                and decide(target, repo_root, load_verdict)[0] != 0:
+                and decide(target, repo_root, loader)[0] != 0:
             synced.append(f"{rel} ({count_test_decls(rel, change[0])}->"
                           f"{count_test_decls(rel, change[1])})")
     if synced:
