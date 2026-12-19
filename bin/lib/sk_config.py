@@ -238,7 +238,10 @@ def load_project_config_from_git(repo, ref: str) -> ProjectConfig:
     """
     spec = f"{ref}:{PROJECT_CONFIG_REL}"
     try:
-        res = subprocess.run(["git", "-C", str(repo), "show", spec], capture_output=True)
+        # LC_ALL=C: `_GIT_SHOW_MISSING` matches git's English texts; under another locale
+        # "no file" would read as a failure and print a false `config error`.
+        res = subprocess.run(["git", "-C", str(repo), "show", spec], capture_output=True,
+                             env={**os.environ, "LC_ALL": "C"})
     except OSError as exc:
         return _rejected(spec, f"git did not start: {exc}")
     if res.returncode != 0:
