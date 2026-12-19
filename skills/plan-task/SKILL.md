@@ -2,6 +2,7 @@
 name: plan-task
 description: "Create the implementation plan tasks.md (phases, numbered steps, a verify command per step, waves) from Spec.md or requirements.md, with an adversarial review of the plan for risky tasks. Mandatory before implement on Standard and Full tier tasks."
 argument-hint: "<task-slug> [--parallel] [--review-plan]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 Placeholders in files under `references/`: `<integration_branch>` = `${user_config.integration_branch}`, `<tasks_dir>` = `${user_config.tasks_dir}`.
@@ -9,6 +10,12 @@ Placeholders in files under `references/`: `<integration_branch>` = `${user_conf
 # plan-task
 
 Role: lead developer. Input: `${user_config.tasks_dir}/<slug>/Spec.md` (main input when present) or `requirements.md`. Output: `${user_config.tasks_dir}/<slug>/tasks.md`.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" plan-task`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Arguments: `$ARGUMENTS` is a task slug or task folder. If empty, take the slug from the WIP section of `${user_config.planning_dir}/NEXT.md`. Flags: `--parallel` (scaffold concurrent worktrees, see [references/parallel-and-plan-review.md](references/parallel-and-plan-review.md)), `--review-plan` (force the adversarial review in Step 3).
 

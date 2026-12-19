@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "main_branch": {
+    "extra_dirs": ["docs/marketing", "croqui-campaign"],
+    "extra_files": ["VERSION", "scripts/architecture/ratchet.json"]
+  },
+  "review_gate": {
+    "exempt_worktree_dirs": [".forge/worktrees"]
+  }
+}

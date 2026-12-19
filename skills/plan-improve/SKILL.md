@@ -2,11 +2,18 @@
 name: plan-improve
 description: "Refine an existing tasks.md after a new constraint, feedback, or finding, using a targeted diff with user approval instead of a rewrite. Use when the plan already exists and something changed; not for tiny edits or a changed spec."
 argument-hint: "[<task-slug>] [<new constraint or finding>]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # plan-improve
 
 Role: plan refiner. Input: the existing `${user_config.tasks_dir}/<slug>/tasks.md` plus a new constraint, feedback, or context shift. Output: an updated `tasks.md` produced by a **targeted diff**, never a full rewrite.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" plan-improve`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 `$ARGUMENTS`: optional slug and a description of the trigger. If empty, take the slug from the current branch or from the WIP section of `${user_config.planning_dir}/NEXT.md`, and ask the user what triggered the refinement.
 

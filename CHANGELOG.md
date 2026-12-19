@@ -2,6 +2,35 @@
 
 All notable changes to Solo Kanban are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) at the artifact-contract level.
 
+## [2.1.0] - 2026-12-19
+
+A project layer: two optional kinds of files in the user's repository extend the plugin for one project. Without them the behaviour is 2.0.0.
+
+### Added
+
+- `.claude/solo-kanban/config.json` (schema 1), read by the hooks on every call:
+  - `main_branch.extra_dirs` and `main_branch.extra_files` for `guard-main-branch`; `extra_files` allows the exact path only.
+  - `review_gate.exempt_worktree_dirs` for `guard-review-verdict`: a linked worktree located directly inside a listed directory of the main tree is not armed. A confirmed task marker cancels the exemption; `--staged` prints `exempt_worktree: <tree> (<dir>)`.
+- `bin/sk-addon <skill>` and a `## Project add-on` block in all 14 skills: `.claude/solo-kanban/<skill>.md` of the session's tree is injected into the skill through a `!` command; otherwise a status line (`none` / `ERROR <reason>`). Always exits 0.
+- `allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)` in every skill: verified in a live session to pre-approve the call outside auto mode.
+- `templates/project-layer/` with an example `config.json` and a skill add-on; README section "Project layer".
+
+### Changed
+
+- `sk-install-git-hooks`: the generated pre-commit now runs `guard-main-branch.py --staged` and `guard-review-verdict.py --staged` on every commit, before the planning gates (which still run only when the planning dir is touched). Re-run the installer to get it.
+
+### Security notes
+
+- A broken, oversized, non-regular, non-UTF-8-encodable or unknown-schema config contributes nothing and is named in the block message (`config error: ...`); a typo inside a known section is an error, not a warning. The file is read with `O_NONBLOCK` + `fstat`, so a FIFO cannot hang a hook (a killed hook would allow the edit).
+- The review-gate exemption is read only from the main tree: a worktree cannot exempt itself.
+- In `--staged` (pre-commit) both hooks read the config from git (`HEAD:` and the integration branch), so an uncommitted config written through Bash does not weaken the commit check. This second carrier exists where the pre-commit from `sk-install-git-hooks` (2.1.0) or an equivalent hook is installed; a rejected config is named in the commit output. Before commit it does affect Edit-time checks: the known "Bash bypasses Edit|Write hooks" class.
+
+### Compatibility
+
+- No changes to userConfig, environment variables or exit codes. Removing `.claude/solo-kanban/` restores 2.0.0 hook behaviour.
+- A re-installed pre-commit blocks commits on the integration branch outside the allowed paths and test commits before `gate: pass`, which the 2.0.0 pre-commit did not check.
+- `sk-addon` follows a symlink only inside the repository: one that dangles or leads outside is `ERROR`.
+
 ## [2.0.0] - 2026-12-16
 
 Packaged as a Claude Code plugin and marketplace (`solo-kanban@solo-kanban-framework`).

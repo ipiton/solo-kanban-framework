@@ -2,11 +2,18 @@
 name: spec
 description: "Formalize requirements (and research.md, if present) into Spec.md: contracts, data model, architecture, design premises, invariants, simplicity gate. Use after research and before plan-task; defines WHAT to build, not HOW."
 argument-hint: "<task-slug>"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # spec
 
 Role: tech lead, architect, business analyst. Input: `requirements.md` (from `/solo-kanban:start-task`) and, if present, `research.md`. Output: `${user_config.tasks_dir}/<slug>/Spec.md`.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" spec`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Pipeline: `/solo-kanban:start-task` -> `/solo-kanban:research` -> **spec** -> `/solo-kanban:plan-task` -> `/solo-kanban:implement`
 

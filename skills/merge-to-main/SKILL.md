@@ -3,11 +3,18 @@ name: merge-to-main
 description: "Mechanically merge a finalized task branch into the integration branch with plain git: pre-flight, sync, gates, fast-forward, verify the closure line landed. Never pushes unless asked. Use after finalize."
 argument-hint: "[<task-slug>] [--dry-run]"
 disable-model-invocation: true
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Merge to the integration branch
 
 Mechanical merge of a branch that `/solo-kanban:finalize` has closed. **There is no judgement here**: DONE, NEXT, ROADMAP and conflict resolution belong to `finalize`. This skill checks that the closure exists, merges, and verifies the result.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" merge-to-main`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Execute the steps directly; do not turn the skill into a question. A refusal at any step **is the result of this skill**: report the reason and the next action, then stop. Do not fix files, do not work around a failed check, do not retry with different options.
 

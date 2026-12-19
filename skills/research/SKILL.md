@@ -2,11 +2,18 @@
 name: research
 description: "Run discovery for a task and fill its Research Pack (research.md): questions, evidence, options, decision, spec inputs. Use after start-task and before spec; use --grounded for a verify-only fact check."
 argument-hint: "<task-slug> [--grounded] [--options=N]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # research
 
 Role: tech lead and researcher. Turn `requirements.md` into `research.md`: what was found, which option was chosen and why, and what `/solo-kanban:spec` must cover.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" research`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Pipeline: `/solo-kanban:start-task` -> **research** -> `/solo-kanban:spec` -> `/solo-kanban:plan-task` -> `/solo-kanban:implement`
 

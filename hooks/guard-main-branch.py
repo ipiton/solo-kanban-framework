@@ -12,7 +12,14 @@ ALLOWED (everything else on the integration branch is blocked):
   - the task archive `<tasks_dir>/archive/`;
   - extra prefixes from userConfig `main_branch_extra_paths` (comma list, repo-relative).
     An entry `p` allows the path `p` itself and anything below `p/`; it never allows a
-    sibling that merely shares a prefix (`VERSION` does not allow `VERSION.md`).
+    sibling that merely shares a prefix (`VERSION` does not allow `VERSION.md`);
+  - project layer `.claude/solo-kanban/config.json` of the target's tree:
+    `main_branch.extra_dirs` (same semantics as the prefixes above, merged with them) and
+    `main_branch.extra_files` (EXACT path only: `VERSION` allows neither `VERSION/x` nor
+    `sub/VERSION`). A rejected config (error) contributes nothing and the block message
+    names the reason: a broken config never widens what is allowed. In `--staged` the
+    config is read from `HEAD:`, not from disk, so an uncommitted edit of the file through
+    Bash does not weaken the pre-commit check.
 
 BOUNDARY = a directory, not a list of file names. A list drifts between sources; a directory
 is one fact. Whitelist, not blacklist. Put only markdown registries and data into allowed
@@ -79,7 +86,7 @@ def _cfg():
     return sk_config
 
 
-def _block_msg(branch: str, planning: str, archive: str, extras: list[str]) -> str:
+def _block_msg(branch: str, planning: str, archive: str, extras: list[str], pc=None) -> str:
     lines = [
         f"BLOCKED: cannot edit {branch} directly - create a feature branch.",
         "Exceptions (edits allowed on the integration branch):",
@@ -87,11 +94,20 @@ def _block_msg(branch: str, planning: str, archive: str, extras: list[str]) -> s
         f"            {archive}/** (task archive: not an execution path, content was reviewed)",
     ]
     lines += [f"            {p} (main_branch_extra_paths)" for p in extras]
+    if pc is not None and pc.error is None:
+        lines += [f"            {p} (config.json extra_dirs)" for p in pc.extra_dirs]
+        lines += [f"            {p} (config.json extra_files, exact path)" for p in pc.extra_files]
+    if pc is not None and pc.error is not None:
+        lines.append(f"config error: {pc.path}: {pc.error} (its extensions are NOT applied)")
     return "\n".join(lines) + "\n"
 
 
-def decide(branch: str, root: str, file_path: str) -> tuple[int, str]:
-    """Pure hook decision. Returns (exit_code, message for stderr)."""
+def decide(branch: str, root: str, file_path: str, pc=None) -> tuple[int, str]:
+    """Pure hook decision. Returns (exit_code, message for stderr).
+
+    `pc` - the project config (`sk_config.ProjectConfig`); None => read it from the tree's
+    `.claude/solo-kanban/config.json` (a file read, no git call: the time budget is unchanged).
+    """
     cfg = _cfg()
     integration = cfg.integration_branch()
     if branch != integration:
@@ -116,16 +132,25 @@ def decide(branch: str, root: str, file_path: str) -> tuple[int, str]:
     planning = os.path.realpath(str(cfg.planning_dir(root_path)))
     archive = os.path.realpath(os.path.join(str(cfg.tasks_dir(root_path)), "archive"))
     extras = cfg.main_extra_paths()
+    if pc is None:
+        pc = cfg.load_project_config(root_real)
+    # A rejected config contributes nothing (its lists are empty by construction).
+    file_dirs = pc.extra_dirs if pc.error is None else []
+    file_exact = pc.extra_files if pc.error is None else []
 
     allowed_dirs = [planning, archive]
-    allowed_dirs += [os.path.realpath(os.path.join(root_real, p)) for p in extras]
+    allowed_dirs += [os.path.realpath(os.path.join(root_real, p)) for p in extras + file_dirs]
     for base in allowed_dirs:
         # Equality OR a path below it: never a sibling that only shares a name prefix.
         if target == base or target.startswith(base + os.sep):
             return 0, ""
+    for f in file_exact:
+        # Exact file: equality only. `VERSION` is not a directory prefix here.
+        if target == os.path.realpath(os.path.join(root_real, f)):
+            return 0, ""
 
     rel = lambda p: os.path.relpath(p, root_real).replace(os.sep, "/")  # noqa: E731
-    return 2, _block_msg(integration, rel(planning), rel(archive), extras) + (
+    return 2, _block_msg(integration, rel(planning), rel(archive), extras, pc) + (
         f"Requested: {file_path}\n"
     )
 
@@ -290,9 +315,20 @@ def staged_mode() -> int:
     if out is None:
         return 3
 
+    # The project config comes from the COMMITTED tree, not from disk: an uncommitted edit
+    # of config.json (e.g. through Bash, where the Edit hook does not fire) must not widen
+    # what this commit may contain. Missing in HEAD (or no HEAD yet) => no extensions; any
+    # other failure => error (no extensions either), named in the block message.
+    pc = _cfg().load_project_config_from_git(repo_root, "HEAD")
+    if pc.error is not None:
+        sys.stderr.write(f"guard-main-branch: config error: {pc.path}: {pc.error} "
+                         "(its extensions are NOT applied)\n")
+    for w in pc.warnings:
+        sys.stderr.write(f"guard-main-branch: {pc.path}: {w}\n")
+
     violations = 0
     for rel in (p for p in out.split("\0") if p):
-        code, message = decide(branch, repo_root, rel)
+        code, message = decide(branch, repo_root, rel, pc)
         if code != 0:
             violations += 1
             if message:

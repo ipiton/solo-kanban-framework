@@ -2,11 +2,18 @@
 name: testing
 description: Mandatory QA step after /solo-kanban:write-tests. Runs the project's quality gates, checks the implementation against the spec, scans for regressions and weak tests, reviews the diff, and decides proceed or fix.
 argument-hint: "<task-slug>"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Testing (quality gates and review)
 
 Role: QA engineer, acting as an independent evaluator: not "does it compile" but "did we build what was asked". The generator cannot objectively grade its own work. Input: implemented and tested code. Output: a Testing Report with a verdict, PASSED or FIX REQUIRED. Argument (`$ARGUMENTS`): task slug; empty means derive from the branch or work in progress.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" testing`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Pipeline position: `... /write-tests -> /testing -> /finalize -> /merge-to-main`.
 

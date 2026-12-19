@@ -1,11 +1,14 @@
 #!/bin/sh
 # sk-install-git-hooks - install the solo-kanban pre-commit gate into the current repository.
 #
-# The installed pre-commit does nothing unless the staged index touches the planning dir. When
-# it does, it runs (fail closed, never skipped):
-#   sk-plan validate --staged  ·  sk-check-record-action --staged  ·  sk-closure check --staged
-# The sk-* tools are called by ABSOLUTE path: the plugin bin dir (the directory of this script)
-# is recorded at install time, so the hook works without PATH setup. Re-run after moving or
+# The installed pre-commit runs, fail closed and never skipped:
+#   on EVERY commit -- the editor hooks in `--staged` mode, the second carrier for writes
+#     made through the shell (where the Edit|Write hooks do not fire):
+#     hooks/guard-main-branch.py --staged  ·  hooks/guard-review-verdict.py --staged
+#   only when the staged index touches the planning dir --
+#     sk-plan validate --staged  ·  sk-check-record-action --staged  ·  sk-closure check --staged
+# The tools are called by ABSOLUTE path: the plugin bin dir (the directory of this script)
+# and its sibling hooks dir are recorded at install time, so the hook works without PATH setup. Re-run after moving or
 # upgrading the plugin. The hook installs into the directory `git rev-parse --git-path hooks`
 # reports, so core.hooksPath and linked worktrees are honoured.
 set -u
@@ -37,6 +40,8 @@ command -v python3 >/dev/null 2>&1 || { echo "sk-install-git-hooks: python3 not 
 git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "sk-install-git-hooks: not inside a git repository" >&2; exit 1; }
 
 bin_dir=$(cd "$(dirname "$0")" && pwd -P) || exit 1
+plugin_hooks=$(cd "$bin_dir/../hooks" 2>/dev/null && pwd -P) \
+  || { echo "sk-install-git-hooks: plugin hooks dir not found next to $bin_dir" >&2; exit 1; }
 hooks_dir=$(git rev-parse --path-format=absolute --git-path hooks) || exit 1
 planning=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import sk_config; print(sk_config.planning_rel())' "$bin_dir/lib") \
   || { echo "sk-install-git-hooks: cannot resolve the planning dir via sk_config" >&2; exit 1; }
@@ -57,20 +62,14 @@ fi
 
 {
   printf '#!/bin/sh\n%s\n' "$marker"
-  printf 'SK_BIN=%s\nSK_PLANNING_DEFAULT=%s\n' "'$bin_dir'" "'$planning'"
+  printf 'SK_BIN=%s\nSK_HOOKS=%s\nSK_PLANNING_DEFAULT=%s\n' "'$bin_dir'" "'$plugin_hooks'" "'$planning'"
   cat <<'EOF'
 # Planning dir: environment wins, else the value recorded at install time.
 PLANNING="${SOLO_KANBAN_PLANNING_DIR:-${CLAUDE_PLUGIN_OPTION_PLANNING_DIR:-$SK_PLANNING_DEFAULT}}"
 export SOLO_KANBAN_PLANNING_DIR="$PLANNING"
 
-# Only commits that touch the planning dir are judged. (core.quotePath off: raw names.)
-git -c core.quotePath=off diff --cached --name-only | (
-  while IFS= read -r f; do case "$f" in "$PLANNING"/*) exit 0 ;; esac; done
-  exit 1
-) || exit 0
-
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "solo-kanban pre-commit: python3 not found in PATH - planning gates cannot run, commit blocked" >&2
+  echo "solo-kanban pre-commit: python3 not found in PATH - gates cannot run, commit blocked" >&2
   exit 1
 fi
 
@@ -87,6 +86,16 @@ run_gate() {
     exit 1
   fi
 }
+
+# Every commit: the editor hooks judge the index (integration-branch boundary, review gate).
+run_gate "integration branch boundary" "$SK_HOOKS/guard-main-branch.py" --staged
+run_gate "review verdict before tests" "$SK_HOOKS/guard-review-verdict.py" --staged
+
+# Planning gates: only commits that touch the planning dir. (core.quotePath off: raw names.)
+git -c core.quotePath=off diff --cached --name-only | (
+  while IFS= read -r f; do case "$f" in "$PLANNING"/*) exit 0 ;; esac; done
+  exit 1
+) || exit 0
 
 run_gate "entry catalog integrity" "$SK_BIN/sk-plan" validate --staged
 run_gate "record = action fork" "$SK_BIN/sk-check-record-action" --staged

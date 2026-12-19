@@ -2,6 +2,7 @@
 name: start-task
 description: "Start work on a task in the Solo Kanban method: pick or accept a task, check duplicates, claim it in NEXT.md, create the task branch and workspace, write requirements.md, profile risk, and recommend the pipeline path. Use first, before research or any code."
 argument-hint: "[<task-slug> | next | free-text description]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 Placeholders in files under `references/`: `<integration_branch>` = `${user_config.integration_branch}`.
@@ -9,6 +10,12 @@ Placeholders in files under `references/`: `<integration_branch>` = `${user_conf
 # start-task
 
 Role: product owner plus tech lead. Output: a claimed task, a task branch, an armed review gate, and `${user_config.tasks_dir}/<slug>/requirements.md`.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" start-task`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Input: `$ARGUMENTS`. Empty or `next` means pick the next task from the queue. A slug or description means use it directly.
 

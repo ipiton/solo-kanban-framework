@@ -1,6 +1,6 @@
 {
   "name": "solo-kanban",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Solo Kanban method as a Claude Code plugin: pipeline skills (research, spec, plan, implement, deep-review, tests, QA, finalize), file-per-entry planning catalog tools, review gate and main-branch guard hooks.",
   "author": { "name": "ipiton" },
   "license": "MIT",

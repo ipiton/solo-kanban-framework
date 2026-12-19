@@ -2,11 +2,18 @@
 name: implement
 description: Implement a task step by step from tasks.md and Spec.md with per-step verification, deviation rules and a quality gate. Use after /solo-kanban:plan-task when the plan exists and code must be written.
 argument-hint: "<task-slug> [--continue | --full | --wave]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Implement
 
 Role: senior developer. Input: `${user_config.tasks_dir}/<slug>/tasks.md` (from `/solo-kanban:plan-task`), `Spec.md` (from `/solo-kanban:spec`), `requirements.md`. Output: working code on the task branch plus `tasks.md` with progress marks.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" implement`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Arguments (`$ARGUMENTS`): task slug, a specific phase or step, or empty (auto-detect from work in progress).
 - default: one step, then stop and ask "continue?"

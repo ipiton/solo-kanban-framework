@@ -243,7 +243,7 @@ Vision and watch-list backlog entries may be a header plus a line or two of desc
 
 Exit codes: `0` clean or answer given; `1` integrity violations, or a query on a broken catalog (there is no partial answer); `2` usage error or unknown slug; `3` the source could not be read. **`3` is not `0`:** "could not read" never means "clean". Violation codes include `slug-filename`, `slug-duplicate`, `entry-count`, `link-dangling`, `link-malformed`, `link-self`, `epic-link-prose`, `stray-file`, `stray-dir`, and the parse codes of `sk-entry` (`field-missing`, `field-duplicate`, `header-noncanonical`, `status-token-invalid`).
 
-`sk-install-git-hooks` installs a pre-commit hook that, when a commit touches the planning directory, runs `sk-plan validate --staged`, `sk-check-record-action --staged`, and `sk-closure check --staged`.
+`sk-install-git-hooks` installs a pre-commit hook that runs `guard-main-branch.py --staged` and `guard-review-verdict.py --staged` on every commit and, when a commit touches the planning directory, `sk-plan validate --staged`, `sk-check-record-action --staged`, and `sk-closure check --staged`.
 
 ### Live State: Remove, Don't Comment Out
 

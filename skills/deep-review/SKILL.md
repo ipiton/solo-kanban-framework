@@ -2,6 +2,7 @@
 name: deep-review
 description: "Deep parallel multi-agent code review of a task branch (2-8 domain experts, architectural pass, independent judges, scripted triage) that writes the review-verdict.json gate artifact. Use after /solo-kanban:implement and before /solo-kanban:write-tests, for diffs over ~200 lines or sensitive changes."
 argument-hint: "[base-branch]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 Placeholders in files under `references/`: `<tasks_dir>` = `${user_config.tasks_dir}`.
@@ -10,6 +11,12 @@ Placeholders in files under `references/`: `<tasks_dir>` = `${user_config.tasks_
 
 Parallel multi-agent review for large diffs and sensitive changes. It ends with a verdict **artifact**
 (`${user_config.tasks_dir}/<slug>/review-verdict.json`), not a line in chat.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" deep-review`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 **When to use:** diff > ~200 lines, security-sensitive changes, multi-domain features, anything the
 task's Step Matrix marks as requiring review before tests. **Small diffs:** use `/solo-kanban:testing`
