@@ -400,11 +400,15 @@ def main_tree_of_worktree(repo_root: str) -> str | None:
     git_dir = resolve_git_dir(repo_root)
     if git_dir is None:
         return None
+    # `read_bounded_text`, not `open()`: this runs on the PreToolUse path, and a FIFO in
+    # place of `commondir` would hang the hook (a killed hook = ALLOW).
     try:
-        with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as fh:
-            common = fh.read().strip()
-    except OSError:
+        common = read_bounded_text(os.path.join(git_dir, "commondir"))
+    except FileNotFoundError:
         return None
+    if common is None:
+        return None
+    common = common.strip()
     if not common:
         return None
     if not os.path.isabs(common):
@@ -430,22 +434,32 @@ def exempt_worktree_dir(repo_root: str, pc_loader=None) -> str | None:
     cannot exempt itself. A rejected config (error) exempts nothing. Any failure => None
     => ordinary arming: no weakening by mistake. File reads only, no subprocess.
     """
+    return exempt_lookup(repo_root, pc_loader)[0]
+
+
+def exempt_lookup(repo_root: str, pc_loader=None) -> tuple[str | None, str | None]:
+    """`(exempting dir or None, config error or None)` -- see `exempt_worktree_dir()`.
+
+    The error is returned, not swallowed: a rejected config arms an exempt tree, and the
+    block message must say why, or the operator sees "run /deep-review" in a tree that
+    the project meant to exempt and looks for the cause in the wrong place.
+    """
     try:
         main_root = main_tree_of_worktree(repo_root)
         if main_root is None:
-            return None
+            return None, None
         if pc_loader is None:
             pc_loader = _sk_config().load_project_config
         pc = pc_loader(main_root)
         if pc.error is not None:
-            return None
+            return None, f"{pc.path}: {pc.error}"
         parent = os.path.dirname(os.path.realpath(repo_root))
         for d in pc.exempt_worktree_dirs:
             if parent == os.path.realpath(os.path.join(main_root, d)):
-                return d
-        return None
+                return d, None
+        return None, None
     except Exception:  # noqa: BLE001 - any failure means "not exempt"
-        return None
+        return None, None
 
 
 def is_exempt_worktree(repo_root: str, pc_loader=None) -> bool:
@@ -480,8 +494,9 @@ def load_verdict(repo_root: str, pc_loader=None) -> dict:
     # CONFIRMED MARKER: the marker is written by the human pipeline (`sk-task-marker`); a
     # marker in an exempt tree means `/deep-review` -> `/review-fix` runs there, and the
     # premise "this pipeline has no review" does not hold for that session.
+    config_note = None
     if not marker_ok:
-        exempt = exempt_worktree_dir(repo_root, pc_loader)
+        exempt, config_note = exempt_lookup(repo_root, pc_loader)
         if exempt is not None:
             return {"armed": False, "slug": None, "path": None,
                     "verdict": None, "error": None, "detail": "exempt_worktree",
@@ -500,7 +515,8 @@ def load_verdict(repo_root: str, pc_loader=None) -> dict:
         return {"armed": True, "slug": None, "path": None, "verdict": None,
                 "error": "identity_conflict",
                 "detail": f"marker names {marker!r}, tree names {name_hit!r}",
-                "from_marker": True, "branch": read_branch(repo_root)}
+                "from_marker": True, "branch": read_branch(repo_root),
+                "config_note": config_note}
 
     slug = marker if marker_ok else name_hit
     if slug is not None:
@@ -509,7 +525,7 @@ def load_verdict(repo_root: str, pc_loader=None) -> dict:
         record = {"armed": True, "slug": slug, "path": path,
                   "verdict": None, "error": None, "detail": "",
                   "from_marker": marker_ok and slug != name_hit,
-                  "branch": read_branch(repo_root)}
+                  "branch": read_branch(repo_root), "config_note": config_note}
         try:
             with open(path, encoding="utf-8") as fh:
                 record["verdict"] = json.load(fh)
@@ -543,6 +559,10 @@ def _block(record: dict, headline: str, detail: str, file_path: str) -> tuple[in
     ]
     if detail:
         lines.append(f"Reason: {detail}\n")
+    if record.get("config_note"):
+        # Without this line a tree the project meant to exempt looks like an ordinary block.
+        lines.append(f"Project config rejected, exempt_worktree_dirs NOT applied: "
+                     f"{record['config_note']}\n")
     if record.get("change_detail"):
         # Without this line an agent in /implement will not understand why an import edit was rejected.
         lines.append(f"{record['change_detail']}\n")
@@ -864,20 +884,14 @@ def staged_mode() -> int:
 
     def committed_pc(main_root):
         if main_root not in staged_pcs:
-            spec = f"{sk.integration_branch()}:{sk.PROJECT_CONFIG_REL}"
-            pc = sk.ProjectConfig(path=spec)
-            try:
-                res = subprocess.run(["git", "-C", main_root, "show", spec], capture_output=True)
-            except OSError:
-                res = None
-            if res is not None and res.returncode == 0:
-                if len(res.stdout) > sk.CONFIG_READ_LIMIT:
-                    pc = sk.ProjectConfig(error="too large", path=spec)
-                else:
-                    try:
-                        pc = sk.parse_project_config(res.stdout.decode("utf-8"), spec)
-                    except UnicodeDecodeError:
-                        pc = sk.ProjectConfig(error="not valid UTF-8", path=spec)
+            pc = sk.load_project_config_from_git(main_root, sk.integration_branch())
+            # Once per main tree: a rejected config re-arms exempt trees, and the commit
+            # output must say so instead of showing only "artifact missing".
+            if pc.error is not None:
+                sys.stderr.write(f"exempt_worktree: config rejected: {pc.path}: {pc.error} "
+                                 "(no exemption applied)\n")
+            for w in pc.warnings:
+                sys.stderr.write(f"exempt_worktree: {pc.path}: {w}\n")
             staged_pcs[main_root] = pc
         return staged_pcs[main_root]
 

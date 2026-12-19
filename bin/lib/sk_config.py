@@ -112,10 +112,17 @@ class ProjectConfig(NamedTuple):
 
 def _valid_rel_path(p) -> bool:
     """Repo-relative POSIX path: non-empty, not absolute, no `..`/`.`/empty segment,
-    no trailing `/`, no backslash or NUL. Every config path goes through this one check."""
+    no trailing `/`, no backslash or NUL, encodable as UTF-8. Every config path goes
+    through this one check. The encoding test matters: JSON admits a lone surrogate
+    (`"\\ud800"`), and `os.path.realpath` would raise `UnicodeEncodeError` on it later,
+    in the hook, as a crash instead of a named `config error`."""
     if not isinstance(p, str) or not p or p.startswith("/") or p.endswith("/"):
         return False
     if "\\" in p or "\0" in p:
+        return False
+    try:
+        p.encode("utf-8")
+    except UnicodeEncodeError:
         return False
     return all(seg not in ("", ".", "..") for seg in p.split("/"))
 
@@ -213,3 +220,37 @@ def load_project_config(root) -> ProjectConfig:
         return _rejected(path, "not valid UTF-8")
     except Exception as exc:  # noqa: BLE001 - "never raises" is the contract
         return _rejected(path, f"{type(exc).__name__}: {exc}")
+
+
+# `git show <ref>:<path>` texts that mean "no such file / no such ref" -- the only
+# failures read as "no config". Anything else (lock, corrupt object, git not starting)
+# is an `error`: still no extensions, but the reason is named instead of looking like
+# an ordinary refusal.
+_GIT_SHOW_MISSING = ("does not exist in", "exists on disk, but not in", "invalid object name")
+
+
+def load_project_config_from_git(repo, ref: str) -> ProjectConfig:
+    """`<ref>:.claude/solo-kanban/config.json` from git, parsed. Never raises.
+
+    Used by both hooks in `--staged` (pre-commit), where the config must come from the
+    committed tree, not from disk: an uncommitted config written through Bash must not
+    widen what the commit may contain. Same size limit and strict UTF-8 as the disk read.
+    """
+    spec = f"{ref}:{PROJECT_CONFIG_REL}"
+    try:
+        res = subprocess.run(["git", "-C", str(repo), "show", spec], capture_output=True)
+    except OSError as exc:
+        return _rejected(spec, f"git did not start: {exc}")
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", "replace").strip()
+        if any(s in err for s in _GIT_SHOW_MISSING):
+            return ProjectConfig(path=spec)
+        return _rejected(spec, f"git show failed (exit {res.returncode}): "
+                               f"{err.splitlines()[0] if err else 'no message'}")
+    if len(res.stdout) > CONFIG_READ_LIMIT:
+        return _rejected(spec, f"larger than {CONFIG_READ_LIMIT} bytes")
+    try:
+        text = res.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return _rejected(spec, "not valid UTF-8")
+    return parse_project_config(text, spec)

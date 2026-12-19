@@ -317,26 +317,12 @@ def staged_mode() -> int:
 
     # The project config comes from the COMMITTED tree, not from disk: an uncommitted edit
     # of config.json (e.g. through Bash, where the Edit hook does not fire) must not widen
-    # what this commit may contain. Missing in HEAD (or no HEAD yet) => no extensions.
-    cfg = _cfg()
-    pc = cfg.ProjectConfig(path=f"HEAD:{cfg.PROJECT_CONFIG_REL}")
-    try:
-        shown = subprocess.run(["git", "-C", repo_root, "show", f"HEAD:{cfg.PROJECT_CONFIG_REL}"],
-                               capture_output=True)
-    except OSError as exc:
-        sys.stderr.write(f"VERDICT NOT REACHED: git did not start: {exc}\n")
-        return 3
-    if shown.returncode == 0:
-        try:
-            text = shown.stdout.decode("utf-8")
-        except UnicodeDecodeError:
-            pc = cfg.ProjectConfig(error="not valid UTF-8", path=pc.path)
-        else:
-            if len(shown.stdout) > cfg.CONFIG_READ_LIMIT:
-                pc = cfg.ProjectConfig(error=f"larger than {cfg.CONFIG_READ_LIMIT} bytes",
-                                       path=pc.path)
-            else:
-                pc = cfg.parse_project_config(text, pc.path)
+    # what this commit may contain. Missing in HEAD (or no HEAD yet) => no extensions; any
+    # other failure => error (no extensions either), named in the block message.
+    pc = _cfg().load_project_config_from_git(repo_root, "HEAD")
+    if pc.error is not None:
+        sys.stderr.write(f"guard-main-branch: config error: {pc.path}: {pc.error} "
+                         "(its extensions are NOT applied)\n")
     for w in pc.warnings:
         sys.stderr.write(f"guard-main-branch: {pc.path}: {w}\n")
 
