@@ -208,6 +208,35 @@ def test_t1_rejected_config_is_named_and_applies_nothing(tmp_path):
     assert "its extensions are NOT applied" in msg
 
 
+def test_t1_i7_config_adds_no_git_calls(tmp_path):
+    # I7: the config is a FILE read. A git call added for it (e.g. `git show HEAD:config`
+    # on the Edit path) would grow the hook's time budget, and a hook killed on budget ALLOWS.
+    # A shim in front of the real git counts the calls of one whole hook run.
+    root = tmp_path / "budget"
+    git(tmp_path, "init", "-q", "-b", "main", str(root), check=True)
+    write(root, REL, SEMA_CONFIG)
+    # Committed too, so a variant reading the config from git decides the same and only
+    # the call count tells it apart.
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "cfg", check=True)
+    real_git = shutil.which("git")
+    shim_dir = tmp_path / "shim"
+    shim_dir.mkdir()
+    log = tmp_path / "calls.log"
+    (shim_dir / "git").write_text(f'#!/bin/sh\necho x >> "{log}"\nexec "{real_git}" "$@"\n')
+    os.chmod(shim_dir / "git", 0o755)
+    env = base_env(PATH=f"{shim_dir}{os.pathsep}{os.environ['PATH']}")
+    for target, want in (("VERSION", 0), ("backend/main.go", 2)):
+        if log.exists():
+            log.unlink()
+        payload = json.dumps({"tool_input": {"file_path": str(root / target)}})
+        res = subprocess.run([sys.executable, MAIN_GUARD], input=payload, capture_output=True,
+                             text=True, cwd=str(root), env=env, timeout=30)
+        assert res.returncode == want, res.stderr
+        calls = len(log.read_text().splitlines())
+        assert 0 < calls <= guard_main.MAX_GIT_CALLS, calls
+
+
 def test_d3_surrogate_in_config_is_a_named_error_in_the_hook(tmp_path):
     # Review D3 end to end: before the fix the surrogate passed validation and the hook died
     # in `realpath` with a traceback (exit 1 = fail-open for a Claude hook).
