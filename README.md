@@ -42,7 +42,7 @@ Solo Kanban 2.0 is a Claude Code plugin and a one-plugin marketplace in the same
 
 Claude Desktop: open the Code tab, click `+`, choose **Add plugins**, and add the marketplace `ipiton/solo-kanban-framework`, then install `solo-kanban`.
 
-The plugin puts `sk-*` executables on the PATH of the Bash tool while it is enabled. The two hooks are active automatically. Optional git pre-commit gate: run `sk-install-git-hooks` inside your repository.
+The plugin puts `sk-*` executables on the PATH of the Bash tool while it is enabled. The two hooks are active automatically. Optional git pre-commit gate: run `sk-install-git-hooks` inside your repository. It runs both hooks in `--staged` mode on every commit (the second carrier for writes made through the shell) and the planning gates on commits that touch the planning dir.
 
 ## Pipeline
 
@@ -115,7 +115,7 @@ A broken config never widens what is allowed:
 | unknown key inside `main_branch` / `review_gate` (a typo like `extra_file`) | error |
 | unreadable, not a regular file, larger than 64 KiB, invalid UTF-8 | error |
 
-Residual risk, accepted: hooks fire on Edit/Write, so a `config.json` written through Bash affects edit-time checks until it is committed; pre-commit reads the committed config and does not let such a commit through. A worktree created through Bash inside an exempt directory is exempt — list only directories your tooling owns.
+Residual risk, accepted: hooks fire on Edit/Write, so a `config.json` written through Bash affects edit-time checks until it is committed; the pre-commit installed by `sk-install-git-hooks` reads the committed config and does not let such a commit through. Without that pre-commit (or your own one calling both hooks with `--staged`) there is no second carrier, and an uncommitted exemption disarms the review gate unnoticed. A worktree created through Bash inside an exempt directory is exempt — list only directories your tooling owns.
 
 ### `.claude/solo-kanban/<skill>.md` — skill add-ons
 
@@ -124,9 +124,9 @@ Each skill runs `sk-addon <skill>` through a `!` command when invoked, so the fi
 The skill always shows one of:
 - `## Project add-on (.claude/solo-kanban/<skill>.md)` followed by the file;
 - `project add-on: none`;
-- `project add-on: ERROR <reason>` (not a regular file, larger than 32 KiB, invalid UTF-8).
+- `project add-on: ERROR <reason>` (not a regular file, larger than 32 KiB, invalid UTF-8, a symlink that dangles or resolves outside the repository).
 
-The add-on is read from the session's own tree (`git rev-parse --show-toplevel`), like the planning files: a session in a worktree sees the worktree's copy. The text is never executed.
+The add-on is read from the tree of the session's working directory (`git rev-parse --show-toplevel` from the cwd, then `$CLAUDE_PROJECT_DIR`): a session in a worktree sees the worktree's copy. This order differs from the planning scripts, which take `$CLAUDE_PROJECT_DIR` first: after a `cd` into another worktree the add-on follows the cwd. The text is never executed.
 
 Each skill declares `allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)`, which pre-approves the call outside auto mode; without it the skill invocation itself fails with "requires approval". If your settings disable skill shell execution (`disableSkillShellExecution`), the command stays literal and the skill tells you the add-on was not loaded.
 

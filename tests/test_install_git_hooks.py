@@ -33,6 +33,14 @@ git diff --cached | grep -q '^+BAD' && { echo "stub $(basename "$0"): BAD line s
 exit 0
 """
 
+# The editor guards run on every commit; their stubs only log (pass/fail of the real guards
+# is covered by their own tests), so a `+BAD` line still fails at the planning gate.
+GUARD_STUB = """#!/bin/sh
+echo "$(basename "$0") $*" >> "$SK_STUB_LOG"
+exit 0
+"""
+GUARDS = ["guard-main-branch.py --staged", "guard-review-verdict.py --staged"]
+
 
 class Report:
     failures = 0
@@ -60,6 +68,13 @@ def make_plugin(root):
         path = os.path.join(bin_dir, name)
         with open(path, "w") as fh:
             fh.write(STUB)
+        os.chmod(path, 0o755)
+    hooks_dir = os.path.join(root, "plugin", "hooks")
+    os.makedirs(hooks_dir)
+    for name in ("guard-main-branch.py", "guard-review-verdict.py"):
+        path = os.path.join(hooks_dir, name)
+        with open(path, "w") as fh:
+            fh.write(GUARD_STUB)
         os.chmod(path, 0o755)
     return bin_dir
 
@@ -114,16 +129,20 @@ def run_all() -> int:
         write(repo, "src/app.txt", "code\n")
         sh(["git", "add", "-A"], cwd=repo)
         res = sh(["git", "commit", "-qm", "code only"], cwd=repo, env=env)
-        r.check(res.returncode == 0 and not os.path.exists(log), "commit without planning files passes, no gate runs")
+        calls = open(log).read().splitlines() if os.path.exists(log) else []
+        r.check(res.returncode == 0 and calls == GUARDS,
+                f"commit without planning files passes, only the editor guards run: {calls}")
+        os.remove(log)
 
         write(repo, "docs/planning/entries/backlog/GOOD.md", "good\n")
         sh(["git", "add", "-A"], cwd=repo)
         res = sh(["git", "commit", "-qm", "good entry"], cwd=repo, env=env)
         calls = open(log).read().splitlines() if os.path.exists(log) else []
         r.check(res.returncode == 0, f"good planning commit passes (rc={res.returncode})")
-        r.check([c.split()[0] for c in calls] == ["sk-plan", "sk-check-record-action", "sk-closure"],
+        r.check([c.split()[0] for c in calls] == ["guard-main-branch.py", "guard-review-verdict.py",
+                                                  "sk-plan", "sk-check-record-action", "sk-closure"],
                 f"gates run in order: {calls}")
-        r.check(calls[:1] == ["sk-plan validate --staged"] and "sk-check-record-action --staged" in calls
+        r.check(calls[:3] == GUARDS + ["sk-plan validate --staged"] and "sk-check-record-action --staged" in calls
                 and "sk-closure check --staged" in calls, "gates get the staged flags")
 
         write(repo, "docs/planning/entries/backlog/BAD.md", "BAD entry\n")
