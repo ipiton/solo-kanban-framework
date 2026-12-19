@@ -3,11 +3,18 @@ name: finalize
 description: "Finish a tested task: update docs, close the task on its branch (DONE line with a closes: declaration, entry archive, debt and bug registration, owner inbox, NEXT), commit. Use after testing, before merge-to-main."
 argument-hint: "<task-slug> [--phase=docs-only|closure-only|sync]"
 disable-model-invocation: true
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Finalize
 
 Documentation phase plus closure phase, run in sequence on the **task branch**. After it the task is closed on paper and the branch is ready for `/solo-kanban:merge-to-main`.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" finalize`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Input: all task artifacts (after `/solo-kanban:testing`). Output: updated docs, archived task workspace, closure line in `${user_config.planning_dir}/DONE.md`, debt and bug entries, a clean commit.
 

@@ -2,11 +2,18 @@
 name: write-tests
 description: Write tests for an implemented task from Spec.md and the code, after /solo-kanban:deep-review passed. Use when implementation is done and a review verdict with gate pass exists.
 argument-hint: "<task-slug | file/module | scope>"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Write tests
 
 Role: test engineer. Input: `${user_config.tasks_dir}/<slug>/Spec.md`, the implemented code, `review-verdict.json`. Output: test files plus a test report. Arguments (`$ARGUMENTS`): task slug, a file or module, or a scope; empty means auto-detect from work in progress.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" write-tests`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 ## 0. Review verdict gate (mandatory)
 

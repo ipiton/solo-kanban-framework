@@ -2,11 +2,18 @@
 name: qa-check
 description: "Read-only Definition of Done check of the current task branch: reports pass/warn/fail/skipped per item without changing any state. Use before /solo-kanban:finalize or merge, or as a quick mid-task health check."
 argument-hint: "[--strict] [--json] [--scope=quality|process|quick]"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # qa-check - Definition of Done verification (read-only)
 
 **Role:** QA gatekeeper. **Input:** the working state of the current branch (uncommitted changes plus commits since `${user_config.integration_branch}`). **Output:** one verdict per DoD item. **Arguments:** `$ARGUMENTS`.
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" qa-check`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 This skill **verifies state; it creates none**. It never edits files, commits, stages, closes planning entries or writes markers. Running the project's own build/test/lint commands is allowed (they are the evidence), but nothing else is mutated. It does not replace `/solo-kanban:testing` (which produces the evidence by running the full gate and review); it reads what is true now.
 

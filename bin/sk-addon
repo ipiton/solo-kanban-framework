@@ -1,0 +1,5 @@
+#!/bin/sh
+# Prints the project add-on for a skill (see bin/lib/addon.py). Always exits 0: a
+# non-zero code of a `!` command aborts the skill invocation.
+python3 "$(dirname "$0")/lib/addon.py" "$@" || echo "project add-on: ERROR sk-addon failed to run"
+exit 0

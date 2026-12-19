@@ -2,11 +2,18 @@
 name: review-fix
 description: "Fix the findings of /solo-kanban:deep-review inside the task branch itself; only heavy findings go to the tech-debt catalog. Use after deep-review returns FIX, DEFER or UNKNOWN-BLOCKING, before write-tests."
 argument-hint: "<task-slug>"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 # Review Fix
 
 Close the findings of `/solo-kanban:deep-review` **in this same task**, instead of parking them in the tech-debt catalog (`${user_config.planning_dir}/entries/tech-debt/`).
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" review-fix`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 Pipeline position: `implement` -> `deep-review` -> **`review-fix`** -> `write-tests` -> `testing`. Run it when the verdict contains FIX, DEFER or UNKNOWN-BLOCKING. A clean PASS with no DEFER means: skip this step.
 

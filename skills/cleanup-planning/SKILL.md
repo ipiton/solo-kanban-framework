@@ -3,6 +3,7 @@ name: cleanup-planning
 description: "Remove tech-debt and bug catalog entries whose tasks are already closed in the closure journal, preserving entries whose closure is fake or partial. Use for periodic planning hygiene or before a strategy review."
 argument-hint: "[--dry-run] [--no-commit] [--scope=tech-debt|bugs]"
 disable-model-invocation: true
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)
 ---
 
 Placeholders in files under `references/`: `<planning_dir>` = `${user_config.planning_dir}`, `<tasks_dir>` = `${user_config.tasks_dir}`.
@@ -10,6 +11,12 @@ Placeholders in files under `references/`: `<planning_dir>` = `${user_config.pla
 # cleanup-planning - drop closed entries from the live inventory
 
 **Role:** planning hygiene auditor. **Arguments:** `$ARGUMENTS`
+
+## Project add-on
+
+!`"${CLAUDE_PLUGIN_ROOT}/bin/sk-addon" cleanup-planning`
+
+Steps in the project add-on extend this skill; where the add-on names a step, apply it at that step. If the line above is a literal command, shell execution is disabled: tell the user that the project add-on was not loaded.
 
 - `--dry-run`: preview only, write nothing, no commit
 - `--no-commit`: apply the removal but leave it uncommitted
