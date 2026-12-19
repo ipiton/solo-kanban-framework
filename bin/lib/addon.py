@@ -9,12 +9,14 @@ context before the skill text is read. Contract (project layer, v2.1):
 Exit code is ALWAYS 0 and the output is never empty: a non-zero code aborts the skill, and
 an empty output would be indistinguishable from "the command did not run".
 
-ROOT = the session's tree: `git rev-parse --show-toplevel` from the cwd, else
-$CLAUDE_PROJECT_DIR, else the cwd. A session in a worktree reads the add-on of ITS tree,
-like the planning files.
+ROOT = the tree of the working directory: `git rev-parse --show-toplevel` from the cwd, else
+$CLAUDE_PROJECT_DIR, else the cwd. A session in a worktree reads the add-on of ITS tree. The
+order is the reverse of `sk_config.repo_root()` (which takes $CLAUDE_PROJECT_DIR first) on
+purpose: the add-on follows the cwd after a `cd` into another worktree.
 
 The add-on is text for the model, never executed. Read with `O_NONBLOCK` + `S_ISREG` on the
-descriptor (a FIFO must not hang the skill) and capped at 32 KiB.
+descriptor (a FIFO must not hang the skill) and capped at 32 KiB. A symlink is followed only
+inside ROOT: one that resolves outside the tree, or dangles, is an ERROR, not text or `none`.
 """
 from __future__ import annotations
 
@@ -82,8 +84,17 @@ def main(argv: list[str]) -> str:
     if len(argv) != 1 or not NAME_RE.match(argv[0]):
         return "project add-on: ERROR invalid skill name"
     rel = f"{ADDON_DIR}/{argv[0]}.md"
+    root = os.path.realpath(session_root())
+    path = os.path.join(root, rel)
     try:
-        text = read_addon(os.path.join(session_root(), rel))
+        # The add-on is committed content, and a symlink in it is committed too: one that
+        # leads out of the tree (`-> ~/.aws/credentials`) would print a foreign file into
+        # the model's context through a pre-approved command. Confine to the tree.
+        if os.path.lexists(path) and not os.path.exists(path):
+            raise ValueError("dangling symlink")
+        if os.path.exists(path) and not os.path.realpath(path).startswith(root + os.sep):
+            raise ValueError("resolves outside the repository")
+        text = read_addon(path)
     except ValueError as exc:
         return f"project add-on: ERROR {rel}: {exc}"
     if text is None:
