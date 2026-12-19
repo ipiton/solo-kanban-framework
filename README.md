@@ -84,9 +84,55 @@ Outside Claude Code (tests, git hooks) the scripts read `SOLO_KANBAN_PLANNING_DI
 
 An empty catalog kind keeps a `.gitkeep` (the planning template ships one per kind); without it `sk-plan validate` reports the kind as deleted.
 
+## Project layer
+
+Two optional kinds of files in your repository extend the plugin for one project. Without them the plugin behaves exactly as 2.0.0.
+
+### `.claude/solo-kanban/config.json` — hook extensions
+
+Only what userConfig cannot express lives here; scalar settings (`planning_dir`, `integration_branch`, `tasks_dir`) stay in userConfig, because the skill texts substitute them. Example: [`templates/project-layer/config.json`](templates/project-layer/config.json).
+
+| Key | Hook | Meaning |
+|---|---|---|
+| `schema` | both | must be `1` |
+| `main_branch.extra_dirs` | guard-main-branch | directories editable on the integration branch: the path and everything below it; merged with `main_branch_extra_paths` |
+| `main_branch.extra_files` | guard-main-branch | exact files editable on the integration branch: `VERSION` allows neither `VERSION/x` nor `VERSION.md` nor `sub/VERSION` |
+| `review_gate.exempt_worktree_dirs` | guard-review-verdict | worktrees created directly inside these directories are not armed (for a pipeline without `/deep-review`, e.g. an autonomous runner) |
+
+Every path is repo-relative POSIX: not absolute, no `..` or `.` segment, no trailing `/`.
+
+Where each part is read:
+- `main_branch.*` — from the tree of the file being edited; in pre-commit (`--staged`) from `HEAD:`.
+- `review_gate.*` — from the **main** tree only, so a worktree cannot exempt itself; in pre-commit from the committed integration branch. An exempt tree must be a linked worktree of this repository located exactly one level inside the listed directory; a confirmed task marker (`sk-task-marker`) cancels the exemption. In pre-commit each exemption prints `exempt_worktree: <tree> (<dir>)`.
+
+A broken config never widens what is allowed:
+
+| State | Result |
+|---|---|
+| no file | no extensions (2.0.0 behaviour) |
+| not JSON, wrong types, `schema` other than 1, invalid path | error: the whole file is ignored; the block message shows `config error: <path>: <reason>` |
+| unknown top-level key | warning, known keys apply |
+| unknown key inside `main_branch` / `review_gate` (a typo like `extra_file`) | error |
+| unreadable, not a regular file, larger than 64 KiB, invalid UTF-8 | error |
+
+Residual risk, accepted: hooks fire on Edit/Write, so a `config.json` written through Bash affects edit-time checks until it is committed; pre-commit reads the committed config and does not let such a commit through. A worktree created through Bash inside an exempt directory is exempt — list only directories your tooling owns.
+
+### `.claude/solo-kanban/<skill>.md` — skill add-ons
+
+Each skill runs `sk-addon <skill>` through a `!` command when invoked, so the file's text reaches the model together with the skill. Name the step you extend; the skill applies the add-on at that step. Example: [`templates/project-layer/spec.md`](templates/project-layer/spec.md).
+
+The skill always shows one of:
+- `## Project add-on (.claude/solo-kanban/<skill>.md)` followed by the file;
+- `project add-on: none`;
+- `project add-on: ERROR <reason>` (not a regular file, larger than 32 KiB, invalid UTF-8).
+
+The add-on is read from the session's own tree (`git rev-parse --show-toplevel`), like the planning files: a session in a worktree sees the worktree's copy. The text is never executed.
+
+Each skill declares `allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/sk-addon:*)`, which pre-approves the call outside auto mode; without it the skill invocation itself fails with "requires approval". If your settings disable skill shell execution (`disableSkillShellExecution`), the command stays literal and the skill tells you the add-on was not loaded.
+
 ## Tools (`bin/`)
 
-`sk-plan`, `sk-entry`, `sk-epics`, `sk-dedup`, `sk-closure`, `sk-check-record-action`, `sk-done-merge-driver`, `sk-review-gate`, `sk-review-triage`, `sk-judge-quote`, `sk-task-marker`, `sk-planning-source`, `sk-install-git-hooks`. All accept `--help`. They need only `python3` and `git`.
+`sk-plan`, `sk-entry`, `sk-epics`, `sk-dedup`, `sk-closure`, `sk-check-record-action`, `sk-done-merge-driver`, `sk-review-gate`, `sk-review-triage`, `sk-judge-quote`, `sk-task-marker`, `sk-planning-source`, `sk-install-git-hooks`, `sk-addon`. All accept `--help`. They need only `python3` and `git`.
 
 ## Repository Layout
 
@@ -96,7 +142,7 @@ skills/           pipeline skills (SKILL.md + references)
 agents/           plugin subagents (review-readonly)
 hooks/            hooks.json, guard-review-verdict.py, guard-main-branch.py
 bin/              sk-* executables, bin/lib/ implementation
-templates/        task, planning, entries, git
+templates/        task, planning, entries, git, project-layer
 docs/             method, workflow, artifact contract, agent policies
 tests/            pytest suite
 integrations/     Codex adapters (not part of the plugin)

@@ -418,8 +418,8 @@ def main_tree_of_worktree(repo_root: str) -> str | None:
 def exempt_worktree_dir(repo_root: str, pc_loader=None) -> str | None:
     """The `exempt_worktree_dirs` entry that exempts this tree, or None.
 
-    THE SIGN IS LOCATION, VERIFIED THROUGH GIT, NOT A PATH NAME (port of Sema's
-    `is_forge_worktree`): the tree must be a linked worktree of THIS repository and its
+    THE SIGN IS LOCATION, VERIFIED THROUGH GIT, NOT A PATH NAME: the tree must be a
+    linked worktree of THIS repository and its
     directory must lie exactly in `<main>/<dir>/`. A directory merely named
     `<dir>/x` with its own `.git` (a separate `git init`), a worktree nested deeper, or a
     worktree of another repository does not qualify.
